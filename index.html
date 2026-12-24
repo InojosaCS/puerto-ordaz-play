@@ -16536,10 +16536,11 @@ function loyolaPaving(x, z) {
   )
 }
 // Chapel terrace axes follow the 45° alignment of the teaching wings.
-const courtAxis = Math.SQRT1_2
+const courtAxis = Math.SQRT1_2,
+  terraceRun = 0.785
 function terraceEdge(r) {
-  if (r < -4) return 30.6 + Math.max(-10.7, (r + 4) * 0.66)
-  if (r < 2) return 30.6 - (r + 4) * (4.94 / 6)
+  if (r < -3.6) return 30.3 + Math.max(-10.4, (r + 3.6) * 0.6)
+  if (r < 2) return 30.3 - (r + 3.6) * (4.64 / 5.6)
   return 25.66 + (r - 2) * 0.11
 }
 function loyolaRise(x, z) {
@@ -16551,7 +16552,7 @@ function loyolaRise(x, z) {
   if (r >= 28.74 && r <= 31.87 && f >= 12 && f <= 24)
     return 0.21 + clamp((r - 29) / 0.52, 0, 5) * 0.17
   if (r < -28 || r > 23 || f < 10) return 0
-  return clamp((terraceEdge(r) + 4.9 - f) / 4.9, 0, 1) * 1.19
+  return clamp(1 + (terraceEdge(r) - f) / (7 * terraceRun), 0, 1) * 1.19
 }
 function loyolaBarrier(x, z, r) {
   if (x < 1850 || x > 2048 || z < -451 || z > -350) return false
@@ -16565,9 +16566,14 @@ function loyolaBarrier(x, z, r) {
       Math.abs(d + 10.45) < 0.55 + r
     )
   }
-  if (Math.abs(x - 2035) < 0.24 + r && Math.abs(z + 426.9) < 3.2 + r) return true
   const lateral = (x - z - 2417) * courtAxis,
     depth = (x + z - 1525) * courtAxis
+  if (
+    Math.abs(depth - 74.32) < 0.31 + r &&
+    (Math.abs(lateral - 8.1) < 0.27 + r || Math.abs(lateral - 20.6) < 0.27 + r)
+  )
+    return true
+  if (Math.abs(x - 2035) < 0.24 + r && Math.abs(z + 426.9) < 3.2 + r) return true
   return (
     (Math.abs(lateral + 29.1) < 2.25 + r && Math.abs(depth - 15.8) < 0.72 + r) ||
     (Math.abs(lateral - 31) < 2 + r && Math.abs(depth - 69) < 2 + r)
@@ -16616,7 +16622,7 @@ function loyolaMaterials(T, texture) {
     }
     veil(512, 0, 512, 84, '#28242755', '#22242600')
     veil(512, 402, 512, 110, '#22242600', '#2124236a')
-    c.fillStyle = '#b9aea6'
+    c.fillStyle = '#c2bdb9'
     c.fillRect(0, 512, 512, 512)
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 4; j++) {
@@ -16666,13 +16672,29 @@ function loyolaMaterials(T, texture) {
         img = g.createImageData(n, n)
       for (let i = 0; i < img.data.length; i += 4) {
         img.data[i] = img.data[i + 1] = img.data[i + 2] = rng() < 0.5 ? 0 : 255
-        img.data[i + 3] = Math.floor(rng() * (i / 4 / n > n / 2 && (i / 4) % n < n / 2 ? 44 : 28))
+        const slab = i / 4 / n > n / 2 && (i / 4) % n < n / 2
+        img.data[i + 3] = Math.floor(rng() * (slab ? (n === 1024 ? 49 : 14) : 28))
       }
       g.putImageData(img, 0, 0)
       c.drawImage(tile, 0, 0, 1024, 1024)
     }
+    // Reserve one strip for the seven chapel treads. The back of the tread
+    // receives less light. Keep the leading edge and chips in the same atlas.
+    c.save()
+    c.beginPath()
+    c.rect(0, 512, 512, 83)
+    c.clip()
+    veil(0, 512, 512, 83, '#fff3d52b', '#19172036')
+    veil(0, 550, 512, 45, '#30242a00', '#12131dcc')
+    for (let i = 0; i < 280; i++) {
+      c.fillStyle = i % 2 ? '#f7efd241' : '#332d3652'
+      c.fillRect(rng() * 512, 516 + rng() ** 2 * 64, rng() * 4, rng() * 2.6)
+    }
+    c.restore()
   })
-  return new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  const stone = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  stone.userData.skylight = true
+  return stone
 }
 
 // The auditorium has a fan-shaped concrete shell. Its high corner, curved
@@ -16774,7 +16796,7 @@ function buildLoyola(T, root, batch, solid, texture, foliage) {
       (tile % 2) * 0.5 + 0.006,
       (tile < 2 ? 0.5 : 0) + 0.006,
       0.488,
-      0.488
+      tile === 2 ? 0.404 : 0.488
     )
   function wall(a, b, y, h, tile, tint) {
     surface(tile, [a[0], y, a[1]], [b[0], y, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], tint)
@@ -16930,14 +16952,14 @@ function buildLoyola(T, root, batch, solid, texture, foliage) {
         court(u + 8.5, f, 1.19),
         court(u + 8.5, f + 8.5, 1.19),
         court(u, f + 8.5, 1.19),
-        0xefebea
+        0xfff8ed
       )
     }
-  const joints = [-28, -20.21, -12, -4, 2, 9, 16, 23]
+  const joints = [-28, -20.93, -12, -3.6, 2, 9, 16, 23]
   for (let k = 1; k < joints.length; k++) {
     const l = joints[k - 1],
       r = joints[k]
-    const point = (u, i, h) => court(u, terraceEdge(u) + i * 0.7, h)
+    const point = (u, i, h) => court(u, terraceEdge(u) + i * terraceRun, h)
     surface(
       2,
       court(l, 18.5, 1.19),
@@ -16948,8 +16970,7 @@ function buildLoyola(T, root, batch, solid, texture, foliage) {
     )
     for (let i = 0; i < 7; i++) {
       const h = 1.19 - (i + 1) * 0.17
-      // Use adjacent strips from a single weathered slab for the seven
-      // treads. Stretching the entire texture over each tread aliases at eye level.
+      // Mirror alternate strips to break up the repetition of the aggregate.
       uvQuad(
         detail,
         point(l, i, h),
@@ -16957,17 +16978,10 @@ function buildLoyola(T, root, batch, solid, texture, foliage) {
         point(r, i + 1, h),
         point(l, i + 1, h),
         i % 3 ? 0xfffdf6 : 0xf0eeee,
-        0.006,
-        0.012 + i * 0.067,
-        0.483,
-        0.066
-      )
-      shell.quad(
-        point(l, i, h + 0.004),
-        point(r, i, h + 0.004),
-        point(r, i + 0.2, h + 0.004),
-        point(l, i + 0.2, h + 0.004),
-        0x514b48
+        i % 2 ? 0.488 : 0.008,
+        0.424,
+        i % 2 ? -0.48 : 0.48,
+        0.069
       )
       surface(
         1,
@@ -17066,11 +17080,12 @@ function buildLoyola(T, root, batch, solid, texture, foliage) {
     for (let j = 5; j < 14; j++) {
       const r = i * 5,
         f = j * 5
-      if (f < Math.max(terraceEdge(r), terraceEdge(r + 5)) - 0.25) continue
+      // Run the lower paving under the tread corners rather than clipping
+      // a whole five metre slab where the diagonal crosses a joint.
       const shaded = f >= 70 || (r >= 25 && r <= 30 && f < 70)
       const tint = shaded
-        ? 0x97979e
-        : [0xf3f2f7, 0xfdfcf7, 0xe4e3e8, 0xdedbda, 0xebe9e6][Math.abs(19 * i + 17 * j) % 5]
+        ? 0x87878f
+        : [0xd6d3dc, 0xded9da, 0xbcbac1, 0xb7b2b6, 0xdbd6d6][Math.abs(19 * i + 17 * j) % 5]
       surface(
         2,
         court(r, f, 0.032),
@@ -17139,6 +17154,32 @@ function buildLoyola(T, root, batch, solid, texture, foliage) {
   }
   surface(0, court(29, 67, 0), court(33, 67, 0), court(33, 67, 7.75), court(29, 67, 7.75), 0xb2b5b1)
   box(31, 69, 4.2, 4.2, 7.75, 8.12, 0x989996)
+  // The anniversary banner hangs from the projecting gallery. Its two
+  // end piers stand clear of the red doors and the perforated brick screen.
+  box(14.35, 76.3, 12.8, 4.78, 3.24, 3.6, 0x494444, 0x918985)
+  for (const r of [8.1, 20.6]) {
+    box(r, 74.32, 0.46, 0.54, 0, 3.25, 0x9e9d98)
+    box(r, 74.32, 0.54, 0.62, 0, 0.19, 0x615c5a)
+  }
+  for (let i = 0; i < 3; i++) {
+    const l = 7.95 + i * 4.27
+    surface(
+      1,
+      court(l, 73.9, 3.55),
+      court(l + 4.28, 73.9, 3.55),
+      court(l + 4.28, 73.9, 5.38),
+      court(l, 73.9, 5.38),
+      0xbcc1cf
+    )
+  }
+  box(14.35, 73.96, 12.8, 0.22, 5.34, 5.42, 0x772f1d)
+  for (const r of [1.5, 15.9, 26.5]) {
+    box(r, 76.3, 0.53, 0.26, 7.79, 8.28, 0x292e36)
+    box(r, 76.13, 0.39, 0.12, 7.86, 8.17, 0x89989d)
+  }
+  for (const r of [1, 2.2, 3.4]) box(r, 79, 1, 1, 8.45, 9.12, 0x888c8c)
+  box(23.5, 77.5, 1.03, 0.21, 1.84, 2.94, 0x18356a)
+  box(23.53, 77.35, 0.34, 0.04, 2.11, 2.58, 0xb5b9be)
   for (const wing of loyolaWings) {
     const p = wing[2],
       outline = []
@@ -17454,13 +17495,13 @@ function buildLoyolaGate(T, root, batch, solid, texture, stone) {
   plate(-100.66, -6.55, 6.55, 3.98, 4.65, 0.002, 0.754, 0.996, 0.242)
   plate(-100.65, -0.88, 0.88, 2.04, 3.96, 0.006, 0.02, 0.18, 0.68)
   // Classroom inscription on the southwest-facing return of the east wing.
-  const banner = (r, h) => [(73 + r) * courtAxis, h, (73 - r) * courtAxis]
+  const banner = (r, h) => [(73.83 + r) * courtAxis, h, (73.83 - r) * courtAxis]
   uvQuad(
     enamel,
-    banner(20, 3.84),
-    banner(11, 3.84),
-    banner(11, 5.34),
-    banner(20, 5.34),
+    banner(18.5, 3.78),
+    banner(10.75, 3.78),
+    banner(10.75, 5.34),
+    banner(18.5, 5.34),
     0xffffff,
     0.202,
     0.033,
@@ -17624,8 +17665,8 @@ function loyolaTrees() {
   for (const [x, z] of [
     [74, 19],
     [84, 20],
-    [56, 6],
-    [72, 20],
+    [62, 4],
+    [79, 22],
     [79, 18],
     [-18, 43],
     [-41, 32],
@@ -19234,12 +19275,21 @@ function buildRecreation({ site }) {
     const { d, box, bar, face, flat, band, tree, surface } = site(67, 460, 1490, -0.6435, 50)
     const bronze = 0x927759
     flat(0, 0, 32, 24, 0.066, 0x863f36)
-    flat(0, 0, 28, 16, 0.078, 0x2f5747)
-    band(0, 0, 3.12, 0.089, 3.05, 0.089, chalk, 32)
-    flat(0, 0, 0.082, 16, 0.092, chalk)
+    surface.floor('polished', 0, 0, 28, 16, 0.078, 4, 7.3, 0x428571)
+    const stripe = (x, z, w, l) => surface.floor('polished', x, z, w, l, 0.092, 1, 1, chalk)
+    const arc = (i, r) => [r * sin((i * TAU) / 32), 0.089, r * cos((i * TAU) / 32)]
+    for (let i = 0; i < 32; i++)
+      surface(
+        'polished',
+        [arc(i, 3.12), arc(i + 1, 3.12), arc(i + 1, 3.045), arc(i, 3.045)],
+        1,
+        1,
+        chalk
+      )
+    stripe(0, 0, 0.082, 16)
     for (const s of [-1, 1]) {
-      flat(s * 14, 0, 0.088, 16, 0.089, chalk)
-      flat(0, s * 8, 28, 0.09, 0.089, chalk)
+      stripe(s * 14, 0, 0.088, 16)
+      stripe(0, s * 8, 28, 0.09)
       d.quad([0, 8.25, -12], [16 * s, 5.85, -12], [16 * s, 5.85, 12], [0, 8.25, 12], 0x9b9284)
       for (let k = 1; k < 10; k++) {
         const x = k * 1.62 * s,
@@ -19251,13 +19301,13 @@ function buildRecreation({ site }) {
         box(s * 15.9, z, 0.245, 0.258, 0, 5.75, bronze)
         box(s * 4.17, z, 0.4, 0.29, 7.19, 7.39, 0x29232b)
         box(s * 4.17, z, 0.33, 0.26, 7.14, 7.21, 0xcdff99)
-        face(s * 4.17, z + 0.136, 0.188, 7.131, 7.24, 0x77e556)
+        surface.wall('lamp', s * 4.17, z + 0.136, 0.34, 7.06, 7.34, 1, 1, 0x5df05c)
       }
     }
     box(-16, 0, 0.27, 24, 0, 5.69, 0x7c906b)
     for (const s of [-1, 1]) {
-      flat(11 * s, 0, 0.096, 5.65, 0.091, chalk)
-      for (const z of [-2.84, 2.84]) flat(s * 12.5, z, 3, 0.088, 0.091, chalk)
+      stripe(11 * s, 0, 0.096, 5.65)
+      for (const z of [-2.84, 2.84]) stripe(s * 12.5, z, 3, 0.088)
       for (let k = 0; k < 112; k++) {
         const z = 11.88 - k * 0.212
         d.quad(
@@ -20740,6 +20790,13 @@ const frontageSpace = new Map([
   [140, 4.33],
   [147, 5.47],
   [156, 0.61],
+])
+// Additional walkable views share the search and deep-link coordinates.
+// Keep these separate from the 100 primary landmark comparison cameras.
+const secondaryViews = new Map([
+  ['#loyola-patio', ['Patio del Loyola', 2004, -437, 'school']],
+  ['#loyola-entrada', ['Entrada del Loyola', 1871, -368.4, 'school']],
+  ['#italo-piscinas', ['Piscinas del Ítalo', 2232, 1743, 'park']],
 ])
 const landmarkLinks = new Map()
 const landmarkPitch = new Map()
@@ -25421,11 +25478,17 @@ function siteFinishes(T, texture) {
       grit(860, 1.61, 1.63)
     })
   })
+  // Keep coated concrete and the lights over the counters in the existing
+  // finish batch. The second atlas bank reuses the concrete grain.
+  slots.set('polished', 16 + slots.get('concrete'))
+  slots.set('lamp', 32 + slots.get('concrete'))
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
-      float cell = floor(vMapUv.x/64.);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+      float tileId=floor(vMapUv.x/64.);
+      float cell = mod(tileId,16.);
       vec2 index = vec2(mod(cell,4.),3.-floor(cell*.25));
       vec2 uv = index*.25+vec2(.0039)+fract(vMapUv)*.2422;
       #if __VERSION__ >= 300
@@ -25434,7 +25497,29 @@ function siteFinishes(T, texture) {
         diffuseColor *= texture2D(map,uv);
       #endif
     `
-    )
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+      if(tileId>=32.){
+        vec2 d=fract(vMapUv)-.5;
+        float glow=max(0.,1.-length(d)*1.99);
+        if(glow<=0.) discard;
+        outgoingLight=vColor.rgb*(.85+8.*glow*glow);
+      }else if(tileId>=16.){
+        // Broad reflected light under open-sided roofs. Use the reflected
+        // viewing angle and the concrete grain to break up the highlight.
+        float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+        float grain=clamp(diffuseColor.g/max(.01,vColor.g),0.,1.);
+        float side=abs(mod(vMapUv.x,64.)-2.);
+        float beam=1.-smoothstep(.0,1.1,side+.32*(grain-.74));
+        float back=smoothstep(.1,1.,vMapUv.y/7.3);
+        float gleam=pow(grazing,3.)*(.16+1.16*beam*back)*grain;
+        if(vColor.r>.85)outgoingLight+=.55*diffuseColor.rgb;
+        outgoingLight+=diffuseColor.rgb*(.53+.37*back)+vec3(.76,.88,1.)*gleam;
+      }
+      #include <opaque_fragment>`
+      )
   }
   return { material, slots }
 }
@@ -26969,7 +27054,7 @@ function buildCityEntrances({ site }) {
     flat(0, 0, 16, 32, 0.092, 0x6f6961)
     for (let i = -7; i <= 7; i++) flat(0, i * 2, 16, 0.036, 0.098, 0x544d46)
     for (let k = -5; k <= 5; k++) flat(k * 1.4, 0, 0.024, 32, 0.101, 0x5c504a)
-    surface.floor('concrete', 0, 0, 15.87, 31.96, 0.115, 4, 7.3, 0x888580)
+    surface.floor('polished', 0, 0, 15.87, 31.96, 0.115, 4, 7.3, 0xc0b8ae)
     for (let j = 0; j < 6; j++) {
       const z = 11.83 - j * 4.63
       flat(-0.1, z, 1.32, 0.71, 0.123, 0x403736)
@@ -27007,8 +27092,8 @@ function buildCityEntrances({ site }) {
           y = roof(x) - 0.117
         box(x, 0, 0.13, 31, y - 0.19, y, 0x386273)
       }
-      box(s * 5.06, 0, 1.81, 30, 0.13, 1.94, 0x9ccb43)
-      box(s * 5.06, 0, 1.85, 30, 0.11, 0.55, 0xb94e3d)
+      box(s * 5.06, 0, 1.81, 30, 0.13, 1.94, 0xc6f457)
+      box(s * 5.06, 0, 1.85, 30, 0.11, 0.55, 0xe56c58)
       for (let i = -5; i <= 5; i++) {
         const z = i * 2.8
         const h = roof(4.11 * s)
@@ -27017,6 +27102,7 @@ function buildCityEntrances({ site }) {
         bar([s * 4.08, h - 1.15, z], [s * 2.3, roof(2.3 * s) - 0.27, z], 0.053, metal)
         const y = roof(1.58 * s) - 0.36
         box(s * 1.58, z, 0.48, 0.22, y, y + 0.066, 0xffffee)
+        surface.floor('lamp', s * 1.58, z, 0.61, 0.31, y - 0.012, 1, 1, 0xfffceb)
         box(s * 1.58, z, 0.54, 0.24, y + 0.061, y + 0.141, metal)
         if (s > 0) {
           const mesh = (dz, b) => [4.07, b, z + dz]
@@ -27084,8 +27170,8 @@ function buildCityEntrances({ site }) {
             top = pt(0, h + 0.128, 0.31)
           for (const side of [-1, 1]) {
             const rib = pt(0.082 * side, h, 0.38)
-            d.tri(nose, rib, top, 0x728993)
-            d.tri(tail, rib, top, 0x6c777f)
+            d.tri(nose, rib, top, i % 3 ? 0xc7e1e8 : 0x8eafb5)
+            d.tri(tail, rib, top, 0x98adb6)
             d.tri(nose, rib, pt(0, 0.708, 0.31), 0xd0d9d8)
           }
           d.tri(tail, pt(0.078, 0.924, -0.094), pt(-0.078, 0.924, -0.094), 0x777f7c)
@@ -27114,7 +27200,7 @@ function buildCityEntrances({ site }) {
         const u = x + j * 0.61
         bar([u, 1.62, z + 0.44], [u, 1.41, z + 0.46], 0.011, 0x2c3633)
         box(u, z + 0.47, 0.081, 0.071, 1.32, 1.41, 0xf9ffff)
-        face(u, z + 0.511, 0.066, 1.31, 1.4, 0xffffff)
+        surface.wall('lamp', u, z + 0.515, 0.135, 1.265, 1.427, 1, 1, 0xe6faff)
       }
       for (const w of [-1.75, -0.61, 0.61, 1.75])
         bar([x + w, 0.61, z + 0.74], [x + w, 1.62, z + 0.29], 0.042, metal)
@@ -31583,11 +31669,7 @@ function findPlaces(query) {
       .concat(
         [...extraDestinations.values()].map((p) => [p, -2]),
         highlights.map((p) => [p, -2]),
-        [
-          [['Patio del Loyola', 2004, -437, 'school'], -2],
-          [['Entrada del Loyola', 1871, -368.4, 'school'], -2],
-        ],
-        [[['Piscinas del Ítalo', 2232, 1743, 'park'], -2]],
+        [...secondaryViews.values()].map((p) => [p, -2]),
         [...districtModels]
           .filter(([, m]) => m.name)
           .map(([block, m]) => [districtPoint(block, m), -2]),
@@ -32055,13 +32137,16 @@ function buildVehicle(
   ])
   const front = truck ? -1.27 : -1.16,
     header = truck ? -0.75 : -0.49
-  skin(
+  const windows = skin(
     glass,
     cabin([
       [belt - 0.021, w - 0.055, front, glassBack],
       [roof - 0.086, w - 0.17, header, roofBack],
     ])
   )
+  // Encode panel height in the spare part of the wheel UV range. The same
+  // profile drives both the glass and the placement of the weather strips.
+  windows.userData.window = [belt - 0.021, roof - 0.086]
   skin(
     paint,
     cabin([
@@ -32082,7 +32167,7 @@ function buildVehicle(
       const rise = roof - belt - 0.067
       const post = add(
         col,
-        s * (w - 0.114),
+        s * (w - 0.096),
         belt + rise / 2,
         (z1 + z0) / 2,
         0.068,
@@ -32091,7 +32176,7 @@ function buildVehicle(
       )
       post.rotation.order = 'ZXY'
       post.rotation.x = Math.atan2(z1 - z0, rise)
-      post.rotation.z = s * 0.19
+      post.rotation.z = s * (truck ? 0.17 : 0.23)
     }
     pillar(front + 0.105, header + 0.073, 0.099, paint)
     pillar(glassBack - 0.126, roofBack - 0.14, hatch ? 0.18 : 0.23, paint)
@@ -32287,6 +32372,18 @@ function sampleFlow(way, time, pedestrian, sign, visit) {
   }
 }
 
+// The promenade and court surfaces sit on top of the road datum. Keep
+// both the walkers' shoes and the contact discs on the finished floor.
+function walkingHeight(x, z) {
+  if (Math.abs(x + 3018) < 7.93 && Math.abs(z - 2274) < 15.98) return 0.115
+  if (Math.abs(x - 460) < 21 && Math.abs(z - 1490) < 21) {
+    const along = Math.abs((x - 460) * 0.8 + (z - 1490) * 0.6)
+    const across = Math.abs((z - 1490) * 0.8 - (x - 460) * 0.6)
+    if (along < 14 && across < 8) return 0.078
+    if (along < 16 && across < 12) return 0.066
+  }
+  return loyolaRise(x, z)
+}
 function createAvenues({
   plates,
   T,
@@ -32419,7 +32516,9 @@ function createAvenues({
   // for the fabric so that shoes, hair and skin retain their own tones.
   const clock = { value: 0 }
   people.material = people.material.clone()
-  people.material.onBeforeCompile = (shader) => {
+  // Use the same stride in the nearby shadow pass as in the colour pass.
+  // Far walkers retain their contact discs, as do devices without shadows.
+  function stride(shader, paint) {
     shader.uniforms.streetTime = clock
     shader.vertexShader =
       'uniform float streetTime;\n' +
@@ -32433,6 +32532,7 @@ function createAvenues({
       float arm=step(.19,abs(position.x))*clamp((1.32-position.y)*2.,0.,1.);
       transformed.z+=swing*(.255*leg-.18*arm);
       transformed.y+=max(0.,side*cos(phase))*.091*leg+.018*abs(swing);
+      #ifdef PZO_FABRIC
       if(color.r<.98)vColor.xyz=color.xyz;
       float variation=fract(instanceMatrix[1][1]*27.35);
       if(color.r>.4 && color.r<.65)vColor.rgb*=.62+variation*.85;
@@ -32441,9 +32541,15 @@ function createAvenues({
         transformed.y-=max(0.,variation-.55)*.43;
         transformed.z+=max(0.,variation-.55)*.09;
       }
+      #endif
     `
       )
+    if (paint) shader.vertexShader = '#define PZO_FABRIC\n' + shader.vertexShader
   }
+  people.material.onBeforeCompile = (shader) => stride(shader, true)
+  people.castShadow = true
+  people.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
+  people.customDepthMaterial.onBeforeCompile = (shader) => stride(shader, false)
   distantPeople.material = people.material
   const disc = new T.CircleGeometry(1, 12)
   disc.rotateX(-Math.PI / 2)
@@ -32507,11 +32613,12 @@ function createAvenues({
             : distantCars
       if (!walking && range < 32 ** 2) plates?.put(x, z, a, bus ? 3 : fleetType(id), id)
       if (!walking && !bus) carCount++
+      const rise = walking ? walkingHeight(x, z) : 0
       const scale = walking ? 0.93 + (id % 15) * 0.01 : 1
       matrix
         .makeRotationY(a)
         .scale(v.set(scale, scale, scale))
-        .setPosition(x, 0, z)
+        .setPosition(x, rise, z)
       mesh.setMatrixAt(mesh.count, matrix)
       if (!bus)
         mesh.setColorAt(
@@ -32522,7 +32629,7 @@ function createAvenues({
       matrix
         .makeRotationY(a)
         .scale(v.set(walking ? 0.34 : bus ? 1.97 : 1.62, 1, walking ? 0.49 : bus ? 6.14 : 3.38))
-        .setPosition(x, 0.029, z)
+        .setPosition(x, rise + 0.029, z)
       shadows.setMatrixAt(shadows.count++, matrix)
     }
     if (Math.abs(p.x + 1872) < 160 && Math.abs(p.z - 876) < 160)
@@ -32544,6 +32651,142 @@ function createAvenues({
         if (m.instanceColor) m.instanceColor.needsUpdate = true
       }
   }
+}
+
+</script>
+    <script>
+// Cache how much of the sky the static architecture blocks at street level.
+// The four channels measure coverage at successive heights. Averaging heights
+// directly would let one tall mast darken an entire entrance.
+// At 0.5 m per texel, moving 32 m preserves alignment through mip 6.
+function skyPatchCenter(x, z) {
+  return [Math.round(x / 32) * 32, Math.round(z / 32) * 32]
+}
+function createSkylight(T, renderer, scene) {
+  if (!renderer.capabilities.isWebGL2) return null
+  const camera = new T.OrthographicCamera(-128, 128, 128, -128, 1, 190)
+  camera.rotation.x = -Math.PI / 2
+  camera.layers.set(1)
+  const target = new T.WebGLRenderTarget(512, 512, {
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+    stencilBuffer: false,
+  })
+  const bands = `vec4 coverage(float y) {
+    return clamp((y-vec4(.24,1.7,5.75,15.))/vec4(1.46,4.05,9.25,25.),0.,1.);
+  }`
+  const heights = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    vertexShader: `varying float height;
+    void main(){
+      vec4 p=modelMatrix*vec4(position,1.);
+      height=p.y;
+      gl_Position=projectionMatrix*viewMatrix*p;
+    }`,
+    fragmentShader: `varying float height;
+    ${bands}
+    void main(){gl_FragColor=coverage(height);}`,
+  })
+  const center = new T.Vector2(Infinity, Infinity)
+  const shade = `
+    uniform sampler2D skyPatch;
+    uniform vec2 patchCenter;
+    varying vec3 patchPosition;
+    ${bands}
+    vec3 sheltered(vec3 rgb,vec3 n){
+      vec3 p=patchPosition;
+      vec2 delta=p.xz-patchCenter;
+      // Fade relative to the eye so recentering the cache cannot move the fade.
+      float edge=length(p.xz-cameraPosition.xz);
+      float blend=(1.-smoothstep(64.,86.,edge))*(1.-smoothstep(24.,40.,p.y));
+      if(blend<=0.) return rgb;
+      vec2 uv=vec2(.5)+delta*vec2(1.,-1.)/256.;
+      vec2 dir=n.xz*vec2(1.,-1.)/256.;
+      // Probe away from the wall to avoid treating a building as its own
+      // neighbour. Higher mip levels give a wider, softer penumbra.
+      vec4 nearField=textureLod(skyPatch,uv+dir*.51,.72).rgba;
+      vec4 middle=textureLod(skyPatch,uv+dir*1.32,2.32).rgba;
+      vec4 farField=textureLod(skyPatch,uv+dir*3.48,3.84).rgba;
+      vec4 above=coverage(p.y+.14);
+      vec4 occluded=max(vec4(0.),nearField*.38+middle*.37+farField*.25-above);
+      float amount=dot(occluded,vec4(.96,.81,.61,.40));
+      amount+=.45*max(0.,-n.y);
+      return rgb*mix(vec3(1.),vec3(.21,.24,.29),blend*(1.-exp(-amount)));
+    }`
+  const seen = new WeakSet()
+  function receive(material, ground = false) {
+    if (seen.has(material)) return
+    seen.add(material)
+    const prepare = material.onBeforeCompile
+    const normal = ground
+      ? 'vec3(0.,1.,0.)'
+      : material.isMeshLambertMaterial
+        ? 'inverseTransformDirection(normal,viewMatrix)'
+        : 'normalize(cross(dFdx(patchPosition),dFdy(patchPosition)))'
+    const key = material.customProgramCacheKey() + normal
+    material.customProgramCacheKey = () => key
+    material.onBeforeCompile = function (shader, gl) {
+      prepare.call(this, shader, gl)
+      shader.uniforms.skyPatch = { value: target.texture }
+      shader.uniforms.patchCenter = { value: center }
+      // Only the street camera has a shadow-casting light. The aerial scene
+      // reuses the meshes and keeps its own baked shadows.
+      shader.vertexShader =
+        '#ifdef USE_SHADOWMAP\nvarying vec3 patchPosition;\n#endif\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\n#ifdef USE_SHADOWMAP\npatchPosition=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif\n'
+        )
+      shader.fragmentShader =
+        '#ifdef USE_SHADOWMAP\n' +
+        shade +
+        '\n#endif\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `#ifdef USE_SHADOWMAP
+          outgoingLight=sheltered(outgoingLight,${normal});
+         #endif
+         #include <opaque_fragment>`
+        )
+    }
+  }
+  const clear = new T.Color()
+  let dirty = true
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    dirty = true
+  })
+  function update(x, z) {
+    if (!dirty && Math.abs(center.x - x) < 25 && Math.abs(center.y - z) < 25) return false
+    center.set(...skyPatchCenter(x, z))
+    camera.position.set(center.x, 160, center.y)
+    const saved = scene.overrideMaterial,
+      oldTarget = renderer.getRenderTarget(),
+      oldShadow = renderer.shadowMap.enabled,
+      alpha = renderer.getClearAlpha()
+    renderer.getClearColor(clear)
+    try {
+      renderer.shadowMap.enabled = false
+      renderer.setClearColor(0, 0)
+      renderer.setRenderTarget(target)
+      scene.overrideMaterial = heights
+      renderer.render(scene, camera)
+      dirty = false
+      return true
+    } finally {
+      scene.overrideMaterial = saved
+      renderer.setRenderTarget(oldTarget)
+      renderer.setClearColor(clear, alpha)
+      renderer.shadowMap.enabled = oldShadow
+    }
+  }
+  function loaded(x, z, size) {
+    if (
+      Math.abs(center.x - x - size / 2) < 128 + size / 2 &&
+      Math.abs(center.y - z - size / 2) < 128 + size / 2
+    )
+      dirty = true
+  }
+  return { receive, loaded, update }
 }
 
 </script>
@@ -32972,6 +33215,7 @@ function createWorld() {
     side: T.DoubleSide,
     flatShading: true,
   })
+  const skylight = createSkylight(T, renderer, scene)
   function batch(par, material) {
     let pos = [],
       colors = [],
@@ -33011,6 +33255,10 @@ function createWorld() {
       let mesh = new T.Mesh(geo, material)
       mesh.receiveShadow = material.isMeshLambertMaterial === true
       mesh.castShadow = mesh.receiveShadow || material === surfaces.foliage
+      if (skylight && (mesh.receiveShadow || material.userData.skylight)) {
+        mesh.layers.enable(1)
+        skylight.receive(material)
+      }
       par.add(mesh)
       return mesh
     }
@@ -33106,6 +33354,7 @@ function createWorld() {
     specular: 0x586268,
   })
   paintFinish.onBeforeCompile = (shader) => {
+    shader.uniforms.skylineStrip = { value: reflectedTowers }
     shader.vertexShader =
       'varying vec3 coachwork;\n' +
       shader.vertexShader.replace(
@@ -33116,21 +33365,16 @@ function createWorld() {
     `
       )
     shader.fragmentShader =
-      'varying vec3 coachwork;\n' +
+      'uniform sampler2D skylineStrip;varying vec3 coachwork;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
       float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
       vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
       vec3 env=mix(vec3(.035,.055,.062),vec3(.54,.71,.82),smoothstep(.05,.21,r.y));
-      float glass=step(vColor.r*1.68,vColor.b)*step(vColor.g*1.28,vColor.b);
       outgoingLight+=env*.24*rim;
-      // Interpolated roof normals otherwise cast a triangular highlight
-      // over the rear windscreen. Use its plane for the reflected skyline.
+      // Use the glass plane itself rather than the interpolated roof normal.
       vec3 face=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
-      vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),face),viewMatrix);
-      float skyline=.06+.074*sin(refl.x*24.)+.047*sin(refl.z*19.);
-      vec3 pane=mix(vec3(.009,.016,.021),vec3(.067,.122,.16),smoothstep(skyline-.03,skyline+.09,refl.y));
       // A darker rocker panel and a reflected tree line give the clear
       // coat its shape. Wheel spokes use axle-local coordinates so they
       // stay attached to each parked car without extra mesh instances.
@@ -33139,7 +33383,21 @@ function createWorld() {
       float road=smoothstep(-.14,.18,r.y-.05*sin(r.x*22.));
       outgoingLight*=mix(.51,1.,belt)*(.77+.24*road);
       outgoingLight+=env*(.059*road*belt);
-      outgoingLight=mix(outgoingLight,pane*(.54+.59*belt)+vec3(.086)*smoothstep(.09,.3,refl.y),glass*step(vColor.r,.024));
+      if(coachwork.x>2.5) {
+        float t=coachwork.x-3.;
+        vec3 ray=reflect(-normalize(vViewPosition),face);
+        vec3 refl=inverseTransformDirection(ray,viewMatrix);
+        // A slightly curved window moves the reflected roofline across the
+        // pane. Reuse the mural of buildings already bound for shop glass.
+        float u=.9*refl.x-.78*refl.z+coachwork.z*.047;
+        vec2 panel=vec2(.04+.88*abs(2.*fract(u)-1.),clamp(.39+.65*refl.y+.27*(t-.6),.345,.775));
+        vec3 street=texture2D(skylineStrip,panel).rgb;
+        float sky=smoothstep(.37,.84,panel.y);
+        vec3 pane=vec3(.006,.012,.017)+street*vec3(.19,.24,.27)+vec3(.026,.049,.065)*sky;
+        float edging=smoothstep(.01,.09,min(t,1.-t));
+        float fresnel=1.-abs(dot(normalize(vViewPosition),face));
+        outgoingLight=mix(vec3(.009,.013,.014),pane*(.73+.51*fresnel+.21*t),edging);
+      }
       if(coachwork.x < 1.1 && length(vViewPosition)<36.){
         float wheel=length(coachwork.xz);
         if(wheel>.16 && wheel<.93) {
@@ -33394,6 +33652,8 @@ function createWorld() {
   `
         )
     }
+    skylight?.receive(ground.material, true)
+    skylight?.loaded(x0, z0, tile)
     ground.rotation.x = -Math.PI / 2
     ground.position.set(tile / 2, 0, tile / 2)
     root.add(ground)
@@ -33678,7 +33938,10 @@ function createWorld() {
         vec.fromBufferAttribute(attr, idx ? idx.getX(i) : i)
         if (wheelUV) {
           if (m.userData.rim) wheelUV.push(vec.x, vec.z)
-          else wheelUV.push(2, 2)
+          else if (m.userData.window) {
+            const [lower, upper] = m.userData.window
+            wheelUV.push(3 + (vec.y - lower) / (upper - lower), vec.z)
+          } else wheelUV.push(2, 2)
         }
         vec.applyMatrix4(m.matrix)
         pos.push(vec.x, vec.y, vec.z)
@@ -33805,6 +34068,8 @@ function createWorld() {
       march.userData.stop = i
     }
   }
+  let extraCalls = 0,
+    extraFaces = 0
   function draw(dt, ms) {
     let p = target(),
       a = p.a + viewYaw,
@@ -33828,8 +34093,13 @@ function createWorld() {
       sun.castShadow = false
       shadowPlane.visible = false
     }
+    // A render target pass resets the Three.js counters. Include any
+    // refresh in the frame metrics alongside the main colour pass.
+    const refreshed = sun.castShadow && skylight?.update(p.x, p.z)
+    extraCalls = refreshed ? renderer.info.render.calls : 0
+    extraFaces = refreshed ? renderer.info.render.triangles : 0
     avatar.visible = !driving && !eyeLevel
-    avatar.position.set(player.x, loyolaRise(player.x, player.z), player.z)
+    avatar.position.set(player.x, walkingHeight(player.x, player.z), player.z)
     avatar.rotation.y = -player.a
     avatar.animate(walkTime * 2.31, speed ? (Math.abs(speed) > 4 ? 1.28 : 0.81) : 0)
     auto.position.set(car.x, loyolaRise(car.x, car.z), car.z)
@@ -33869,7 +34139,7 @@ function createWorld() {
     }
     auto.visible = !(driving && hoodView && Math.abs(viewYaw) > 0.95)
     updateParking(a)
-    cam.position.y += loyolaRise(p.x, p.z)
+    cam.position.y += driving ? loyolaRise(p.x, p.z) : walkingHeight(p.x, p.z)
     sky.position.copy(cam.position)
     base.position.set(p.x, -0.18, p.z)
     if (ms > stamp + 4000) {
@@ -33894,8 +34164,9 @@ function createWorld() {
     capture,
     metrics: () => ({
       tiles: cache.size,
-      draws: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
+      draws: renderer.info.render.calls + extraCalls,
+      skylightCalls: extraCalls,
+      triangles: renderer.info.render.triangles + extraFaces,
     }),
   }
 }
@@ -34622,7 +34893,7 @@ if (scene3d?.aerial) {
   showMap(true)
   function openLandmark() {
     if (location.hash === '#loyola') flyTo(tours3D.findIndex((p) => p.short === 'Loyola'))
-    const point = landmarkLinks.get(location.hash)
+    const point = landmarkLinks.get(location.hash) ?? secondaryViews.get(location.hash)
     if (point) {
       if (!full) showMap(true)
       markPoint(point)
