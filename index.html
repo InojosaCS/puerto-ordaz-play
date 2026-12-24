@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
-    <title>Puerto Ordaz · Alcalde</title>
+    <title>Wayana · Puerto Ordaz</title>
     <meta
       name="description"
-      content="Tienes cinco minutos para levantar Puerto Ordaz y ganar la reelección. Recorre la ciudad a pie o en carro. Español e inglés."
+      content="Salva el turno de noche del Hospital Uyapar. Recorre la ciudad a pie o en carro. Español e inglés."
     />
     <style>@font-face {
   font-family: Nunito;
@@ -2542,11 +2542,174 @@ body:has(#pique:not([hidden])) #world {
 #atlas #racePin[hidden] {
   display: none;
 }
+.short > :is(#hud, #views, #termClock, #toast, #perf, #atlas) {
+  display: none !important;
+}
+#turno {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  padding: 5vw;
+  touch-action: none;
+  pointer-events: auto;
+}
+#turno.brief {
+  background: linear-gradient(95deg, #061d35b8, transparent 90%);
+  overflow: auto;
+  touch-action: pan-y;
+}
+#turno article {
+  color: var(--navy);
+  width: min(430px, 90vw);
+  padding: clamp(18px, 3vw, 32px);
+  border: 3px solid var(--navy);
+  background: var(--paper);
+  border-radius: 24px;
+  box-shadow: 0 6px var(--navy);
+  position: relative;
+  overflow: hidden;
+  margin: auto 0;
+  font-size: clamp(15px, 1.8vw, 18px);
+}
+#turno .tricolor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 8px;
+  background: linear-gradient(90deg, #ffcd27 40%, #1569da 40% 70%, #fa5055 70%);
+}
+#turno small {
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 1000;
+}
+#turno h1 {
+  font: 1000 clamp(32px, 4.2vw, 48px) / 1 Nunito;
+  letter-spacing: -1.8px;
+  margin: 14px 0 18px;
+}
+#turno .call,
+#turno footer,
+#pedals,
+#turno .tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#turno .call {
+  padding: 14px;
+  background: #e2eff5;
+  border-radius: 16px;
+  font-size: 0.92em;
+}
+#turno .call p {
+  margin: 0;
+}
+#turno button {
+  border: 2px solid var(--navy);
+  background: var(--paper);
+  color: var(--navy);
+  padding: 11px 16px;
+  border-radius: 15px;
+  font-weight: 1000;
+  box-shadow: 0 3px var(--navy);
+  touch-action: none;
+}
+#turno footer button {
+  flex: 1;
+}
+#turno footer button:first-child,
+#pedals button:nth-child(2),
+#turno button:active {
+  background: var(--yellow);
+}
+#turno .tools {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font-size: 14px;
+}
+#turno aside,
+#tip {
+  position: absolute;
+  background: #10253eef;
+  color: white;
+  border-radius: 18px;
+  padding: 14px 20px;
+  box-shadow: 0 4px 14px #071d3540;
+}
+#turno aside {
+  top: 16px;
+  left: 16px;
+  width: min(360px, calc(100vw - 100px));
+  font-size: 18px;
+}
+#turno aside small {
+  color: #ffda55;
+}
+#turno progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  accent-color: var(--yellow);
+  margin: 6px 0;
+}
+#tip,
+#pedals {
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#pedals {
+  position: absolute;
+}
+#pedals button {
+  min-width: 64px;
+  font-size: 18px;
+}
+#tip {
+  bottom: 100px;
+  width: max-content;
+  max-width: 90vw;
+  padding: 8px 16px;
+  font-size: 15px;
+}
+@media (max-height: 580px), (max-width: 530px) {
+  #turno.brief {
+    padding-top: 80px;
+    align-items: flex-start;
+  }
+  #turno article {
+    margin: 0 auto 18px;
+  }
+  #turno footer button {
+    padding: 10px;
+  }
+  #turno aside {
+    font-size: 15px;
+    padding: 8px 12px;
+  }
+  #turno small {
+    font-size: 10px;
+  }
+  #pedals {
+    bottom: 20px;
+  }
+  #tip {
+    bottom: 85px;
+    font-size: 13px;
+  }
+}
 </style>
   </head>
   <body>
     <div id="startup">
-      <strong>Puerto Ordaz</strong>
+      <strong>Wayana</strong>
       <span>Cargando la ciudad · Loading the city</span>
       <button onclick="location.reload()">Reintentar · Retry</button>
     </div>
@@ -16970,6 +17133,8 @@ const campusViews = [
 ]
 for (const [id, name, x, z, tx, tz, pitch, kind] of [
   ...campusViews.map((row) => (row.length === 7 ? [...row, 'school'] : row)),
+  ['montevideo', 'Campo B · Calle Montevideo', 659, -1801.8, 661, -1783.4, 0.095],
+  ['orinokia-oeste', 'Orinokia · Acceso oeste', -1720, 300, -1575, 345, 0.035, 'market'],
   ['campo-b', 'Campo B · Carrera Colombia', 940.2, -1599.2, 951.8, -1604.1, 0.081],
   ['chilemex', 'Chilemex · Avenida Estados Unidos', 716.7, -1143.5, 726, -1153.5, 0.056],
   ['villa-alianza', 'Villa Alianza · Calle Filadelfia', 1218, -783.7, 1206.9, -771.9, 0.05],
@@ -25431,21 +25596,23 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     !retailByBlock.has(block) &&
     (survey?.use === 'industrial' ||
       cell(mx, mz)[2].some(([kind, ring]) => kind === 4 && inside(mx, mz, ring)))
-  const h = loeflingTowers.has(block)
-    ? height
-    : district
-      ? street
-        ? district.podium
-        : aerialHeight(district.podium)
-      : school
-        ? 8.7
-        : mall
-          ? 21
-          : orinokia
-            ? 14
-            : street
-              ? (siteHeights[site] ?? elevation)
-              : aerialHeight(siteHeights[site] ?? elevation)
+  const h = montevideoHomes.has(block)
+    ? 7.25
+    : loeflingTowers.has(block)
+      ? height
+      : district
+        ? street
+          ? district.podium
+          : aerialHeight(district.podium)
+        : school
+          ? 8.7
+          : mall
+            ? 21
+            : orinokia
+              ? 14
+              : street
+                ? (siteHeights[site] ?? elevation)
+                : aerialHeight(siteHeights[site] ?? elevation)
   if (site === 86) return drawAngi(block, ox, oz, solid, street, h)
   const seed = Math.abs(Math.round(mx * 113 + mz * 73))
   const costa = mx > 737 && mx < 822 && mz > -1040 && mz < -900 && commercial
@@ -25498,6 +25665,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
   if (!district && !roofCache.has(block))
     roofCache.set(block, THREE.ShapeUtils.triangulateShape(ring.slice(), []))
   const pitched =
+    !montevideoHomes.has(block) &&
     !campus &&
     !walkUp &&
     !home?.modern &&
@@ -25631,6 +25799,10 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
         survey?.compound,
         street
       )
+      continue
+    }
+    if (montevideoHomes.has(block) && i === 2) {
+      montevideoFront(solid, at, panel, len, h, street)
       continue
     }
     if (i === gateEdge) {
@@ -25956,6 +26128,32 @@ function prism(batch, x, z, w, d, base, top, wall, roof = wall, angle = 0) {
     const q = points[(i + 1) % 4]
     batch.quad([q[0], base, q[2]], [p[0], base, p[2]], p, q, wall)
   })
+}
+
+// A single mesh owns each building. Index exceptional overhangs once so that
+// the far side of a large footprint can request its owner independently.
+function oversizedOwners(size, stride) {
+  const owners = new Map()
+  for (const {
+    b: [l, t, r, b],
+  } of city.blocks) {
+    const i = Math.floor((l + r) / (2 * size)),
+      j = Math.floor((t + b) / (2 * size))
+    const x = i * size,
+      z = j * size,
+      k = i * stride + j
+    if (Math.max(x - l, z - t, r - x - size, b - z - size) <= 150) continue
+    const a = owners.get(k) ?? { i, j, l: x, t: z, r: x + size, b: z + size }
+    a.l = Math.min(a.l, l)
+    a.r = Math.max(a.r, r)
+    a.t = Math.min(a.t, t)
+    a.b = Math.max(a.b, b)
+    owners.set(k, a)
+  }
+  return owners
+}
+function footprintDistance(p, a) {
+  return hyp(Math.max(a.l - p.x, 0, p.x - a.r), Math.max(a.t - p.z, 0, p.z - a.b))
 }
 
 </script>
@@ -27393,6 +27591,90 @@ function campoTerrace(solid, at, panel, len, base, h, style, street) {
     for (let i = 0; i <= 4; i++) {
       const t = a + ((b - a) * i) / 4
       panel(t - 0.024, t + 0.024, h, h + 0.68, d, frame)
+    }
+  }
+}
+
+// Calle Montevideo, Campo B. Two mapped frontages, with the three-unit
+// townhouse composition repeated at the scale of the adjacent pair.
+const montevideoHomes = new Set([city.blocks[26939], city.blocks[26693]])
+function montevideoFront(solid, at, panel, len, h, street) {
+  const units = Math.round(len / 8.5),
+    w = len / units,
+    cream = 0xfff1d9,
+    iron = 0x26252b
+  for (let i = 0; i < units; i++) {
+    const l = i * w,
+      r = l + w,
+      m = l + w * 0.57
+    panel(l, r, 0, h, 0, cream)
+    cladding(solid, at, l, m, 0, h, 0.15, 0xb96647, 13, 2, 2)
+    cladding(solid, at, m, r, h - 0.59, h, 0.15, 0xa9593a, 13, 2)
+    panel(l, r, h - 0.16, h + 0.08, 0.21, cream)
+    panel(l + 0.86, m - 0.8, 3.24, h - 1, 0.17, cream)
+    for (const [a, b] of [
+      [l + 1.42, m - 1.38],
+      [m + 0.16, r - 0.32],
+    ]) {
+      panel(a, b, 3.63, h - 1.32, 0.23, 0x233849)
+      if (street) {
+        for (let x = a; x < b; x += 0.22) panel(x, x + 0.03, 3.63, h - 1.32, 0.25, iron)
+        for (let y = 3.68; y < h - 1.34; y += 0.24) panel(a, b, y, y + 0.025, 0.26, iron)
+      }
+    }
+    panel(m + 0.23, m + 1.61, 0, 2.52, 0.2, iron)
+    panel(m + 0.33, m + 1.51, 0, 2.43, 0.22, cream)
+    panel(m + 1.73, r - 0.1, 0, 2.55, 0.19, 0x46342a)
+    const canopy = (a, b, y, d) => {
+      solid.quad(at(a, y, 0.24), at(b, y, 0.24), at(b, y - 0.35, d), at(a, y - 0.35, d), 0x9e4930)
+      panel(a, b, y - 0.48, y - 0.35, d, 0x713724)
+      if (street)
+        for (let x = a; x < b - 0.06; x += 0.19)
+          solid.quad(
+            at(x, y + 0.03, 0.24),
+            at(x + 0.055, y + 0.03, 0.24),
+            at(x + 0.055, y - 0.32, d),
+            at(x, y - 0.32, d),
+            0xcd764b
+          )
+    }
+    canopy(m, r, h - 0.46, 1)
+    canopy(m - 1.1, r, 3.09, 3.8)
+    if (!street) continue
+    // Paving spans the setback, ending just before the curb.
+    const end = len > 21 ? 12.3 : 11.4
+    for (const [a, b] of [
+      [l + 0.32, l + 1.36],
+      [m + 0.36, r - 0.1],
+    ]) {
+      for (let z = 0.1; z < end; z += 1.24) {
+        const back = Math.min(z + 1.22, end)
+        solid.quad(
+          at(a, 0.038, z),
+          at(b, 0.038, z),
+          at(b, 0.038, back),
+          at(a, 0.038, back),
+          z < 4 ? 0x9d9486 : 0xd6cbb8
+        )
+      }
+    }
+    // Deep white piers, dark iron gates and a brick garden wall.
+    const pier = (x, width, y, col) => {
+      panel(x, x + width, 0, y, 4, col)
+      for (const u of [x, x + width])
+        solid.quad(at(u, 0, 3.65), at(u, 0, 4), at(u, y, 4), at(u, y, 3.65), col)
+      panel(x - 0.04, x + width + 0.04, y, y + 0.13, 4.03, cream)
+    }
+    pier(l, 0.26, 2.75, cream)
+    pier(m + 0.12, 0.3, 2.75, cream)
+    if (i === units - 1) pier(r - 0.29, 0.29, 2.75, cream)
+    for (let x = l + 0.3; x < r; x += 0.17) panel(x, x + 0.034, 0.05, 2.47, 3.88, iron)
+    for (const y of [0.12, 0.37, 2.23, 2.45]) panel(l, r, y, y + 0.055, 3.9, iron)
+    pier(l + 1.4, 2.04, 2.52, 0xb76d4d)
+    panel(l + 1.58, l + 3.25, 0.83, 2.16, 4.02, cream)
+    for (let j = 0; j < 7; j++) {
+      const x = m - 0.45 + j * 0.13
+      panel(x, x + 0.15, 0, 0.53 + Math.sin(j * 0.57) * 0.46, 3.92, j % 2 ? 0x467233 : 0x71933e)
     }
   }
 }
@@ -29066,6 +29348,7 @@ function createAerial({ T, renderer, batch, solid, surfaces, texture, models }) 
   const cache = new Map()
   let overview = null
   const size = AERIAL_TILE
+  const oversized = oversizedOwners(size, 1000)
   function plane(root, w, h, x, z, y, map) {
     const mat = new T.MeshBasicMaterial({ map })
     const mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat)
@@ -29527,14 +29810,17 @@ function createAerial({ T, renderer, batch, solid, surfaces, texture, models }) 
             z > city.bounds[3]
           )
             continue
-          box.min.set(x - 150, 0, z - 150)
-          box.max.set(x + size + 150, 90, z + size + 150)
+          const ext = oversized.get(i * 1000 + j)
+          box.min.set((ext?.l ?? x) - 150, 0, (ext?.t ?? z) - 150)
+          box.max.set((ext?.r ?? x + size) + 150, 90, (ext?.b ?? z + size) + 150)
           if (!frustum.intersectsBox(box)) continue
           wanted.push({
             i,
             j,
             key: i * 1000 + j,
-            dist: hyp(x + size / 2 - centerX, z + size / 2 - centerZ),
+            dist: ext
+              ? footprintDistance({ x: centerX, z: centerZ }, ext)
+              : hyp(x + size / 2 - centerX, z + size / 2 - centerZ),
           })
         }
     }
@@ -32459,6 +32745,7 @@ function createWorld() {
     }
   }
   const cache = new Map()
+  const oversized = oversizedOwners(tile, 10000)
   function stream(p) {
     let ix = Math.floor(p.x / tile),
       iz = Math.floor(p.z / tile),
@@ -32469,6 +32756,13 @@ function createWorld() {
           dist = hyp((i + 0.5) * tile - p.x, (j + 0.5) * tile - p.z)
         if (dist < 396 && !cache.has(k)) queue.push([dist, k, i, j])
       }
+    for (const [key, a] of oversized) {
+      const d = footprintDistance(p, a)
+      if (d > scene.fog.far + 12 || cache.has(key)) continue
+      const existing = queue.find((item) => item[1] === key)
+      if (existing) existing[0] = Math.min(existing[0], d)
+      else queue.push([d, key, a.i, a.j])
+    }
     queue.sort((a, b) => a[0] - b[0])
     let count = 0
     for (let [d, k, i, j] of queue) {
@@ -32488,7 +32782,10 @@ function createWorld() {
           dz = t.z + child.position.z + center.z - p.z
         child.visible = dx * dx + dz * dz < (scene.fog.far + radius + 11) ** 2
       }
-      if (hyp(t.x + 80 - p.x, t.z + 80 - p.z) > 490) {
+      if (
+        hyp(t.x + 80 - p.x, t.z + 80 - p.z) > 490 &&
+        (!oversized.has(k) || footprintDistance(p, oversized.get(k)) > 490)
+      ) {
         v.dispose()
         cache.delete(k)
       }
@@ -32916,6 +33213,7 @@ function createWorld() {
   }
   return {
     draw,
+    scene,
     sprint,
     endSprint,
     resize,
@@ -33320,7 +33618,7 @@ function refreshDeadline() {
 }
 popup.addEventListener('close', refreshDeadline)
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) checkDeadline()
+  if (!document.hidden && !globalThis.shortStory) checkDeadline()
 })
 let ticker
 let raceStartedAt = null
@@ -33771,6 +34069,508 @@ function positionRacePin() {
 
 </script>
     <script>
+const turnoRoute = [
+  [
+    [-4929.8, 2266.5],
+    [-3925.2, 1909.9],
+    [-3889.1, 2010],
+    [-3816.6, 2210.1],
+    [-3790.5, 2280.9],
+    [-3785.3, 2293.3],
+    [-3769.2, 2343.6],
+    [-3764.9, 2360.6],
+    [-3754.1, 2414.5],
+    [-3751.5, 2433.5],
+    [-3749.3, 2460],
+    [-3747.9, 2498.3],
+    [-3748.2, 2532.5],
+    [-3747.4, 2549.5],
+    [-3753.2, 2602.3],
+    [-3766.8, 2681.9],
+    [-3723.1, 2683.6],
+    [-3678.5, 2683.6],
+    [-3627.8, 2678.3],
+    [-3578.6, 2670.7],
+    [-3352.5, 2634.7],
+    [-3328.7, 2630.1],
+    [-3304.6, 2625.2],
+    [-3278.1, 2618.7],
+    [-3202.3, 2595.4],
+    [-3029.5, 2538.5],
+    [-3017.9, 2532.9],
+    [-3010.2, 2526.9],
+    [-3001.9, 2518.8],
+    [-2996.3, 2510.6],
+    [-2992.3, 2502],
+    [-2989, 2491.9],
+    [-2988.1, 2480.6],
+    [-2988.8, 2470.7],
+    [-2991.6, 2458.6],
+    [-3026.3, 2385.1],
+    [-3056.1, 2316.5],
+    [-3070.6, 2289.8],
+  ],
+  [
+    [-3070.6, 2289.8],
+    [-3056.1, 2316.5],
+    [-3026.3, 2385.1],
+    [-2991.6, 2458.6],
+    [-2988.8, 2470.7],
+    [-2988.1, 2480.6],
+    [-2989, 2491.9],
+    [-2992.3, 2502],
+    [-2996.3, 2510.6],
+    [-3001.9, 2518.8],
+    [-3010.2, 2526.9],
+    [-3017.9, 2532.9],
+    [-3029.5, 2538.5],
+    [-3202.3, 2595.4],
+    [-3234.5, 2494.6],
+    [-3294.6, 2318.6],
+    [-3358.2, 2141.1],
+    [-3402.1, 2021.3],
+    [-3443.9, 1901.2],
+    [-3484.7, 1789.4],
+    [-3490.8, 1772.5],
+    [-3495.5, 1759.4],
+    [-3149.4, 1633.7],
+    [-2965.5, 1569.8],
+    [-2591.2, 1430.6],
+    [-2407.2, 1365.1],
+    [-2407.2, 1350],
+    [-2063.8, 1224.5],
+    [-1997.7, 1202.9],
+    [-1957.5, 1194],
+    [-1848.7, 1177.7],
+    [-1830.9, 1174.1],
+    [-1799.3, 1165.1],
+    [-1765.9, 1150.6],
+    [-1744.7, 1138.5],
+    [-1715.5, 1120.2],
+    [-1686.9, 1101.2],
+    [-1672.5, 1090.5],
+    [-1724.4, 967],
+    [-1778.8, 831.5],
+    [-1785, 818.6],
+  ],
+  [
+    [-1785, 818.6],
+    [-1778.8, 831.5],
+    [-1724.4, 967],
+    [-1672.5, 1090.5],
+    [-1667.4, 1102.3],
+    [-1652.2, 1092.7],
+    [-1160, 783.5],
+    [-1140.8, 768.5],
+    [-1110.7, 738.2],
+    [-1051.5, 666.5],
+    [-1025.6, 637.5],
+    [-1017.2, 629.3],
+    [-994.4, 610.3],
+    [-982.3, 602.6],
+    [-969.8, 596.1],
+    [-955.5, 590.5],
+    [-941.8, 586.4],
+    [-926.6, 583],
+    [-911.2, 581.3],
+    [-896, 580.8],
+    [-878.6, 582.3],
+    [-865.2, 584.4],
+    [-829.7, 593.4],
+    [-812.6, 598.3],
+    [-739.7, 622.3],
+    [-703.2, 631.9],
+    [-687.4, 634.6],
+    [-672.2, 636],
+    [-647.8, 636.5],
+    [-640.1, 660.5],
+    [-618.9, 719.3],
+    [-569.3, 851.7],
+    [-513.2, 1010.1],
+    [-533.2, 1021.9],
+    [-591.1, 1043.5],
+    [-598.1, 1046.9],
+    [-604.6, 1051.4],
+    [-610.2, 1056.8],
+    [-615.2, 1063.3],
+    [-617.8, 1069.6],
+    [-620, 1077.3],
+    [-624.6, 1106.2],
+    [-627.8, 1114.6],
+    [-631.5, 1119.6],
+    [-638.7, 1125.2],
+    [-636.8, 1142.1],
+    [-633.2, 1153.5],
+    [-629.7, 1158.1],
+    [-582.8, 1204.4],
+    [-578.9, 1211.5],
+    [-576.9, 1287.7],
+    [-588.4, 1288.2],
+    [-591.2, 1289.1],
+    [-592.7, 1291.7],
+  ],
+]
+
+</script>
+    <script>
+// A separate, untimed trip. Deep links still open the original city and race.
+globalThis.shortStory =
+  location.hash && location.hash !== '#turno'
+    ? null
+    : (() => {
+        const t = (es, en) => (lang === 'es' ? es : en)
+        const paths = turnoRoute.map((points) => {
+          let length = 0
+          const nodes = points.map(([x, z], i) => {
+            if (i) length += Math.hypot(x - points[i - 1][0], z - points[i - 1][1])
+            return { x, z, d: length }
+          })
+          function at(d) {
+            d = clamp(d, 0, length)
+            const j = nodes.findIndex((p, i) => i && p.d >= d)
+            const a = nodes[j - 1],
+              b = nodes[j],
+              f = (d - a.d) / (b.d - a.d)
+            return [a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f]
+          }
+          return {
+            length,
+            pose(d, lane) {
+              const [x, z] = at(d),
+                [u, v] = at(d - 10),
+                [r, s] = at(d + 16)
+              const a = Math.atan2(r - u, v - s)
+              return { x: x + lane * Math.cos(a), z: z + lane * Math.sin(a), a }
+            },
+          }
+        })
+        let stage = 0,
+          d = 0,
+          lane = 0,
+          count = 0,
+          gate,
+          mode,
+          boost = 0,
+          root,
+          ring
+        const held = new Set(),
+          results = []
+        const stops = ['Mercado de Unare', 'Terminal de Pasajeros', 'Hospital Uyapar']
+        function jobs() {
+          return [
+            [
+              t('Busca una planta eléctrica', 'Pick up a generator'),
+              t('¡Hay dos plantas!', 'Two generators!'),
+              t(
+                'Una va al hospital. ¿A dónde mandamos la otra?',
+                'One goes to the hospital. Where should we send the other?'
+              ),
+              [
+                t('Al mercado', 'The market'),
+                t('Los puestos vuelven a abrir.', 'The market stalls reopen.'),
+              ],
+              [
+                t('A la escuela', 'The school'),
+                t('La escuela recupera la luz.', 'The school lights come back on.'),
+              ],
+            ],
+            [
+              t('Busca al personal de guardia', 'Pick up the night crew'),
+              t('¡Arrancan los buses!', 'The buses are running!'),
+              t(
+                'Un bus lleva al personal al Uyapar. ¿A quién recoge el segundo?',
+                'One bus takes the staff to Uyapar. Who gets the second bus?'
+              ),
+              [
+                t('A los pacientes', 'Patients'),
+                t('Los pacientes llegan a sus citas.', 'Patients make their appointments.'),
+              ],
+              [
+                t('A las familias', 'Families'),
+                t(
+                  'Las familias pueden visitar a los pacientes.',
+                  'Families can visit their loved ones.'
+                ),
+              ],
+            ],
+            [
+              t('Lleva la planta al hospital', 'Deliver the generator'),
+              t('¡Volvió la luz!', 'Power is back!'),
+              t(
+                'Emergencias ya tiene luz y personal. ¿Qué abrimos también?',
+                'The ER has power and staff. What else should we open?'
+              ),
+              [
+                t('La farmacia', 'The pharmacy'),
+                t('La farmacia abre toda la noche.', 'The pharmacy stays open all night.'),
+              ],
+              [
+                t('El laboratorio', 'The lab'),
+                t('El laboratorio vuelve a hacer exámenes.', 'The lab starts running tests again.'),
+              ],
+            ],
+          ]
+        }
+        function button(label, id) {
+          return '<button data-turno="' + id + '">' + label + '</button>'
+        }
+        function travel(to) {
+          location.hash = to
+          location.reload()
+        }
+        function panel(title, body, actions) {
+          root.className = 'brief'
+          root.innerHTML =
+            '<div class="tools">' +
+            button(lang === 'es' ? 'EN' : 'ES', 'lang') +
+            button(t('Ciudad libre', 'Free roam'), 'classic') +
+            '</div><article><div class="tricolor"></div><small>PUERTO ORDAZ / ' +
+            (mode === 'intro'
+              ? '5–8 MIN'
+              : mode === 'end'
+                ? '3 / 3'
+                : stage + 1 + ' / 3　' + stops[stage]) +
+            '</small><h1>' +
+            title +
+            '</h1>' +
+            body +
+            '<footer>' +
+            actions +
+            '</footer></article>'
+        }
+        function show() {
+          const job = jobs()[stage]
+          if (mode === 'intro')
+            return panel(
+              'Wayana',
+              '<div class="call"><div class="portrait p1"></div><p><b>' +
+                t('Mamá · Turno de noche', 'Mamá · Night shift') +
+                '</b><br>' +
+                t(
+                  '«Se fue la luz en el Uyapar y estamos varados en el terminal. ¿Nos ayudas?»',
+                  '“Uyapar lost power and we’re stuck at the bus station. Can you help?”'
+                ) +
+                '</p></div><p>' +
+                t(
+                  'Eres alcalde. Busca una planta, recoge al personal y abre emergencias.',
+                  'You’re the mayor. Get a generator, pick up the crew and reopen the ER.'
+                ) +
+                '</p>',
+              button(t('Ir al mercado →', 'Go to the market →'), 'drive')
+            )
+          if (mode === 'choice')
+            return panel(
+              job[1],
+              '<p>' + job[2] + '</p>',
+              button(job[3][0], '0') + button(job[4][0], '1')
+            )
+          if (mode === 'report')
+            return panel(
+              t('¡Listo!', 'Done!'),
+              '<p>' +
+                jobs()[stage][3 + results[stage]][1] +
+                '</p><p>' +
+                t('Siguiente parada', 'Next stop') +
+                ' · ' +
+                stops[stage + 1] +
+                '</p>',
+              button(t('Continuar →', 'Continue →'), 'next')
+            )
+          if (mode === 'end')
+            return panel(
+              '¡Venezuela se arregló!',
+              '<p>' +
+                t(
+                  'Mamá dice «Bueno, por lo menos el Uyapar. ¡Ya estamos de guardia!»',
+                  'Mamá says “Well, Uyapar did, anyway. We’re on duty!”'
+                ) +
+                '</p>' +
+                results.map((n, i) => '<div>✓ ' + jobs()[i][3 + n][1] + '</div>').join('') +
+                '<p>★ ' +
+                count +
+                ' / 27　' +
+                t('Aros dorados', 'Golden rings') +
+                '</p>',
+              button(t('Otra vez', 'Replay'), 'again') +
+                button(t('Pique en Loefling', 'Loefling race'), 'pique')
+            )
+          root.className = 'trip'
+          root.innerHTML =
+            '<aside><small>' +
+            (stage + 1) +
+            ' / 3　' +
+            stops[stage] +
+            '</small><br>' +
+            job[0] +
+            '<progress max="1"></progress><small id="meters"></small></aside><div class="tools">' +
+            button('Ⅱ', 'pause') +
+            '</div><div id="pedals">' +
+            button('◀', 'left') +
+            button(t('Acelerar', 'Accelerate'), 'gas') +
+            button('▶', 'right') +
+            '</div><div id="tip">' +
+            t(
+              'Mantén W o ↑ para avanzar. El carro gira solo.',
+              'Hold W or ↑ to drive. The car turns for you.'
+            ) +
+            '</div>'
+        }
+        function gatePose() {
+          ring.visible = gate <= 9
+          const pos = paths[stage].pose(
+            (paths[stage].length * gate) / 10,
+            gate % 3 === 0 ? 0 : gate % 3 === 1 ? -1.65 : 1.65
+          )
+          ring.position.set(pos.x, 1.65, pos.z)
+          ring.rotation.y = -pos.a
+        }
+        function go() {
+          mode = 'drive'
+          gate = 1
+          lane = d = boost = speed = 0
+          held.clear()
+          gatePose()
+          show()
+        }
+        function pause() {
+          mode = 'pause'
+          held.clear()
+          panel(
+            t('En pausa', 'Paused'),
+            '<p>' + stops[stage] + '</p>',
+            button(t('Seguir', 'Resume'), 'resume') + button(t('Reiniciar', 'Restart'), 'again')
+          )
+        }
+        function action(id) {
+          if (id === 'lang') {
+            lang = lang === 'es' ? 'en' : 'es'
+            document.documentElement.lang = lang
+            return mode === 'pause' ? pause() : show()
+          }
+          if (id === 'classic' || id === 'pique') return travel(id)
+          if (id === 'again') {
+            stage = count = 0
+            results.length = 0
+            mode = 'intro'
+            Object.assign(car, paths[0].pose(0, 0))
+            ring.visible = false
+            show()
+          }
+          if (id === 'pause') pause()
+          if (id === 'resume') {
+            mode = 'drive'
+            show()
+          }
+          if (id === 'drive') go()
+          if (id === 'next') {
+            stage++
+            go()
+          }
+          if (id === '0' || id === '1') {
+            results.push(+id)
+            mode = stage === 2 ? 'end' : 'report'
+            show()
+          }
+        }
+        function start() {
+          driving = true
+          hoodView = false
+          viewPitch = viewYaw = 0
+          Object.assign(car, paths[0].pose(0, 0))
+          document.body.classList.add('short')
+          root = document.createElement('div')
+          root.id = 'turno'
+          document.body.append(root)
+          ring = new THREE.Mesh(
+            new THREE.TorusGeometry(1.42, 0.13, 8, 48),
+            new THREE.MeshBasicMaterial({ color: 0xffbf13 })
+          )
+          ring.visible = false
+          scene3d.scene.add(ring)
+          root.onclick = (e) => action(e.target.dataset.turno)
+          root.onpointerdown = (e) => {
+            const key = e.target.dataset.turno
+            if (['left', 'right', 'gas'].includes(key)) {
+              e.target.setPointerCapture(e.pointerId)
+              held.add(key)
+              e.target.onlostpointercapture = () => held.delete(key)
+            }
+          }
+          for (const name of ['keydown', 'keyup'])
+            window.addEventListener(
+              name,
+              (e) => {
+                if (e.metaKey || e.ctrlKey || e.altKey) return
+                e.stopImmediatePropagation()
+                const key = {
+                  KeyW: 'gas',
+                  ArrowUp: 'gas',
+                  KeyA: 'left',
+                  ArrowLeft: 'left',
+                  KeyD: 'right',
+                  ArrowRight: 'right',
+                }[e.code]
+                if (name === 'keyup') {
+                  held.delete(key)
+                  return
+                }
+                if (e.code === 'Escape' && !e.repeat) {
+                  if (mode === 'drive') pause()
+                  else if (mode === 'pause') action('resume')
+                }
+                if (key && mode === 'drive') {
+                  held.add(key)
+                  e.preventDefault()
+                }
+              },
+              true
+            )
+          window.addEventListener('blur', () => held.clear())
+          mode = 'intro'
+          show()
+        }
+        function frame(dt, ms) {
+          if (mode === 'drive') {
+            const path = paths[stage]
+            const steer = Number(held.has('right')) - Number(held.has('left'))
+            lane = clamp(lane + steer * dt * 4, -1.9, 1.9)
+            boost = Math.max(0, boost - dt)
+            const max = boost ? 31 : 26
+            speed = clamp(speed + dt * (held.has('gas') ? 13 : -22), 0, max)
+            d = Math.min(path.length, d + speed * dt)
+            Object.assign(car, path.pose(d, lane))
+            if (gate <= 9 && d >= (path.length * gate) / 10) {
+              if (Math.abs(lane - (gate % 3 === 0 ? 0 : gate % 3 === 1 ? -1.65 : 1.65)) < 1.26) {
+                count++
+                boost = 2
+              }
+              gate++
+              gatePose()
+            }
+            $('meters').textContent = Math.ceil(path.length - d) + ' m　 •　 ★ ' + count + ' / 27'
+            root.querySelector('progress').value = d / path.length
+            $('tip').textContent = boost
+              ? t('★ ¡Turbo!', '★ Boost!')
+              : speed < 1
+                ? t(
+                    'Mantén W o ↑ para avanzar. El carro gira solo.',
+                    'Hold W or ↑ to drive. The car turns for you.'
+                  )
+                : t('A / D para recoger aros · Opcional', 'A / D to collect rings · Optional')
+            if (d >= path.length) {
+              mode = 'choice'
+              held.clear()
+              speed = 0
+              show()
+            }
+          }
+          scene3d.draw(dt, ms)
+        }
+        return { start, frame }
+      })()
+
+</script>
+    <script>
 let lastAngle = 0,
   lastPrompt = '',
   drag,
@@ -33870,6 +34670,7 @@ function resetStreet() {
   savePosition()
 }
 function savePosition() {
+  if (globalThis.shortStory) return
   try {
     localStorage.setItem(
       'pzo.pos',
@@ -34023,6 +34824,7 @@ function frame(ms) {
   if (dt < 0.012) return
   last = ms
   if (popup.open || document.hidden || raceStartedAt !== null) return
+  if (globalThis.shortStory) return globalThis.shortStory.frame(Math.min(raw, 0.2), ms)
   if (full) return walkOnMap(dt)
   elapsed += dt
   fps += 0.04 * (1 / Math.max(0.001, raw) - fps)
@@ -34057,7 +34859,8 @@ resize()
 render()
 $('startup').remove()
 requestAnimationFrame(frame)
-if (scene3d?.aerial) {
+if (scene3d?.aerial && globalThis.shortStory) globalThis.shortStory.start()
+else if (scene3d?.aerial) {
   showMap(true)
   function openLandmark() {
     if (location.hash === '#loyola') flyTo(tours3D.findIndex((p) => p.short === 'Loyola'))
@@ -34073,7 +34876,7 @@ if (scene3d?.aerial) {
   $('unavailable').hidden = false
   $('unavailable').textContent = tr('Enable WebGL and reload to explore the city.')
 }
-resumeTerm()
+if (!globalThis.shortStory) resumeTerm()
 
 // Only the packaged loopback preview has an offline worker. Opening the HTML
 // directly needs neither an HTTP server nor service-worker support.
