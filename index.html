@@ -2936,7 +2936,8 @@ function drawDistrict(block, model, ox, oz, { solid, walls }, street) {
       if (len < 0.01) continue
       const corners = [at(a, low), at(b, low), at(b, eaves), at(a, eaves)]
       const site = facadeSites.get(block)
-      if (site) {
+      const campus = campusWalls.get(block)
+      if (site || campus) {
         const dx = (b.x - a.x) / len,
           dz = (b.y - a.y) / len
         const face = (d, h, f = 0) => [
@@ -2944,6 +2945,10 @@ function drawDistrict(block, model, ox, oz, { solid, walls }, street) {
           h,
           z + a.y + d * dz + dx * f * winding,
         ]
+        if (campus) {
+          teachingFace(campus, solid, face, len, low, eaves, street)
+          continue
+        }
         drawElevation(
           site,
           solid,
@@ -3811,14 +3816,26 @@ function drive() {
 // snapped parking position. Survey checks can pass the full map instead.
 function arrivalRoad(x, z, allowed = inPlayArea) {
   if (!allowed(x, z)) return null
+  // The UCAB campus drives are mapped as 4.8 m service roads. Rejecting
+  // them would leave a visitor at the perimeter, up to 300 m from the courts.
+  const minWidth =
+    touches(x, z, grounds.ucab.bounds, 4) &&
+    (inside(x, z, grounds.ucab.outline) || hyp(x - 1911, z - 93) <= 4)
+      ? 4.8
+      : 5.4
   const roads = near(x, z, 1250)[0]
-  const r = roadAt(x, z, roads, 5.4)
+  const r = roadAt(x, z, roads, minWidth)
   if (!isFinite(r.d) || r.d > 1250) return null
   if (allowed(r.x, r.z) && !obstructed(r.x, r.z, 1)) return r
   // For a gate or a building crossing a road, walk out along the road in both directions.
   for (let offset = 3; offset < 90; offset += 3) {
     for (const sign of [-1, 1]) {
-      const probe = roadAt(r.x + offset * sign * sin(r.a), r.z - offset * sign * cos(r.a), roads, 5.4)
+      const probe = roadAt(
+        r.x + offset * sign * sin(r.a),
+        r.z - offset * sign * cos(r.a),
+        roads,
+        minWidth
+      )
       if (probe.d < 5 && allowed(probe.x, probe.z) && !obstructed(probe.x, probe.z, 1)) return probe
     }
   }
@@ -3827,7 +3844,7 @@ function arrivalRoad(x, z, allowed = inPlayArea) {
   if (!allowed(r.x, r.z)) {
     let closest = null
     for (const segment of roads) {
-      if (segment[1] < 5.4) continue
+      if (segment[1] < minWidth) continue
       const candidate = roadAt(x, z, [segment])
       if (
         candidate.d <= 1250 &&
@@ -3878,6 +3895,7 @@ function obstructed(x, z, radius) {
     navidadBarrier(x, z, radius) ||
     recreationBarrier(x, z, radius) ||
     facilitiesBarrier(x, z, radius) ||
+    campusBarrier(x, z, radius) ||
     streetBarrier(x, z, radius) ||
     groundsBlock(x, z, radius) ||
     parkedAt(x, z, radius)
@@ -20700,6 +20718,7 @@ function createLandmarkModels(T, parent, batch, solid, texture, board, shops, fo
   buildRecreation(builders)
   buildFrontages(builders)
   buildFacilities(builders)
+  buildCampuses(builders)
   buildCityEntrances(builders)
   builders.finish()
   return [bowl, loyola, meru, ...districts]
@@ -21007,18 +21026,44 @@ const secondaryViews = new Map([
 ])
 const landmarkLinks = new Map()
 const landmarkPitch = new Map()
-// Camera positions for the residential tour are independent of the
-// architectural references. Walking starts on the public side of the fence.
-for (const [id, name, x, z, tx, tz, pitch] of [
+// Cameras use the visitor's approach. A search hit, a map pick and a shared
+// link all lead to the same point, even for campuses with several gates.
+const campusViews = [
+  ['ucab-entrada', 'Entrada de la UCAB Guayana', 1799, -63, 1822, -72, 0.088],
+  ['ucab-sur', 'Acceso sur de la UCAB', 1921, 118, 1911, 93, 0.062],
+  ['ucab-modulos', 'Módulos de la UCAB', 2054, -87, 2067, -65, 0.212],
+  ['ucab-patio', 'Anfiteatro de la UCAB', 1994, -28, 1982, -56, 0.112],
+  ['ucab-padel', 'Pádel UCAB', 2149, -242, 2140, -264, 0.043],
+  ['los-proceres', 'Colegio Los Próceres', 1265, 1133, 1270, 1103, 0.079],
+  ['iberoamericano', 'Colegio Iberoamericano', -597, -244, -600, -262, 0.117],
+  ['gonzalo-mendez', 'Gonzalo Méndez II', 672, 353, 679, 369, 0.086],
+  ['gonzalo-mendez-i', 'Gonzalo Méndez I', 325, -1672, 317, -1699, 0.054],
+  ['torres-loefling', 'Residencias Loefling Plaza', 1475, 430, 1585, 420, 0.216, 'residential'],
+]
+for (const [id, name, x, z, tx, tz, pitch, kind] of [
+  ...campusViews.map((row) => (row.length === 7 ? [...row, 'school'] : row)),
   ['churuata', 'La Churuata · Carrera Roma', 445, 1164, 458, 1114, 0.29],
   ['villa-asia', 'Villa Asia · Carrera Pekín', 548, 1392, 511, 1364, 0.056],
   ['kamarata', 'Kamarata · Carrera Formosa', 622, 1239.9, 648, 1200, 0.29],
   ['atlantico', 'Residencias Atlántico · Calle Mediterráneo', 727, 1774, 698, 1721, 0.25],
   ['karuay', 'Residencias Karuay · Fachada sur', 882, 1160, 904, 1094, 0.245],
 ]) {
-  secondaryViews.set('#' + id, [name, tx, tz, 'residential'])
+  // Preserve the amphitheatre's original map pin. The pedestrian camera
+  // looks past the lawn at the stage, which has different coordinates.
+  const point =
+    id === 'ucab-patio' ? landmarks.find((p) => p[0] === name) : [name, tx, tz, kind ?? 'residential']
+  secondaryViews.set('#' + id, point)
   approaches[name] = [x, z, tx, tz]
   landmarkPitch.set(name, pitch)
+}
+// The long-form names also appear as original OSM school points.
+for (const [name, short] of [
+  ['U.E. Colegio Los Próceres', 'Colegio Los Próceres'],
+  ['U.E. Colegio Combinado Gonzalo Méndez I', 'Gonzalo Méndez I'],
+  ['U.E. Instituto Combinado Gonzalo Méndez II', 'Gonzalo Méndez II'],
+]) {
+  approaches[name] = approaches[short]
+  landmarkPitch.set(name, landmarkPitch.get(short))
 }
 const facadeSites = new Map()
 for (const [key, index, x, z, tx, tz, pitch] of streetViews) {
@@ -21049,7 +21094,15 @@ const landmarkFraming = new Map([
   ['Aeropuerto PZO', [-3259, 1058, 192, 0.446, 52]],
   ['C.C. Costa América', [799, -963, 141, 0.072, 53]],
   ['CTE Cachamay', [3714, -1843, 296, -1.05, 56]],
-  ['UCAB Guayana', [2020, -91, 158, -2.48, 58]],
+  ['UCAB Guayana', [2031, -90, 348, -2.45, 48]],
+  ['Módulos de la UCAB', [2065, -61, 175, -2.56, 51]],
+  ['Anfiteatro de la UCAB', [1981, -49, 104, 0.45, 46]],
+  ['Entrada de la UCAB Guayana', [1830, -72, 122, -1.22, 49]],
+  ['Pádel UCAB', [2140, -262, 99, 0.44, 48]],
+  ['Residencias Loefling Plaza', [1582, 422, 183, -1.26, 52]],
+  ['Colegio Los Próceres', [1257, 1121, 185, -0.52, 51]],
+  ['Colegio Iberoamericano', [-609, -283, 160, 0.42, 49]],
+  ['Gonzalo Méndez II', [718, 391, 166, -2.79, 54]],
   ['Centro Ítalo Venezolano', [2248, 1639, 350, 0.2, 49]],
   ['Terminal de pasajeros', [-1878, 864, 163, -0.39, 54]],
 ])
@@ -25923,7 +25976,8 @@ function landmarkTools({ T, campus, batch, solid, districts, texture, foliage })
   const labels = [],
     jobs = []
   // Pack the short signs into one-row cells and give close, tall lettering
-  // a larger share of the same texture. Each column has 32 rows of 64 px.
+  // a larger share of the same texture. Fit 40 rows per column without increasing texture memory.
+  const rowsPerColumn = 40
   const nextRow = [0, 0]
   const signs = new T.MeshBasicMaterial({ side: T.DoubleSide, alphaTest: 0.47, vertexColors: true })
   const water = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
@@ -26174,7 +26228,7 @@ function landmarkTools({ T, campus, batch, solid, districts, texture, foliage })
       const column = nextRow[1] < nextRow[0] ? 1 : 0
       const row = nextRow[column]
       nextRow[column] += rows
-      if (nextRow[column] > 32) throw Error('Frontage atlas full')
+      if (nextRow[column] > rowsPerColumn) throw Error('Frontage atlas full')
       labels.push({ text, bg, fg, font, glow, column, row, rows, stacked: vertical === 'stacked' })
       const corners = [
         [x - w / 2, y - h / 2, z],
@@ -26192,9 +26246,9 @@ function landmarkTools({ T, campus, batch, solid, districts, texture, foliage })
           ...vertices,
           0xffffff,
           column * 0.5 + 0.002,
-          1 - (row + rows) / 32 + 0.001,
+          1 - (row + rows) / rowsPerColumn + 0.001,
           0.496,
-          rows * 0.02925
+          rows / rowsPerColumn - 0.002
         )
       panel(corners)
       // Use the same atlas coordinates on the adjoining face of a corner sign.
@@ -26245,6 +26299,7 @@ function landmarkTools({ T, campus, batch, solid, districts, texture, foliage })
     signs.map = texture(1024, 2048, (c) => {
       labels.forEach(({ text, bg, fg, font, glow, column, row, rows, stacked }) => {
         c.save()
+        c.scale(1, 32 / rowsPerColumn)
         c.translate(512 * column, 64 * row)
         c.scale(1, rows)
         c.beginPath()
@@ -28995,6 +29050,7 @@ function plant(batch, x, z, h, palm = false, angle = 0, tint = 0xd6dfca) {
 }
 function outdoorField(x, z) {
   if (
+    campusGround(x, z) ||
     facilitiesGround(x, z) ||
     streetClearance(x, z) ||
     isPlayingSurface(x, z) ||
@@ -29400,6 +29456,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
       'Ciudad Traki Alta Vista': 18,
     }[front?.name] || height
   const district = districtModels.get(block)
+  const campus = campusWalls.get(block)
   const site = facadeSites.get(block)
   const unare = unareColours.get(block)
   const warehouse =
@@ -29409,19 +29466,21 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     !district &&
     !retailByBlock.has(block) &&
     cell(mx, mz)[2].some(([kind, ring]) => kind === 4 && inside(mx, mz, ring))
-  const h = district
-    ? street
-      ? district.podium
-      : aerialHeight(district.podium)
-    : school
-      ? 8.7
-      : mall
-        ? 21
-        : orinokia
-          ? 14
-          : street
-            ? (siteHeights[site] ?? elevation)
-            : aerialHeight(siteHeights[site] ?? elevation)
+  const h = loeflingTowers.has(block)
+    ? height
+    : district
+      ? street
+        ? district.podium
+        : aerialHeight(district.podium)
+      : school
+        ? 8.7
+        : mall
+          ? 21
+          : orinokia
+            ? 14
+            : street
+              ? (siteHeights[site] ?? elevation)
+              : aerialHeight(siteHeights[site] ?? elevation)
   if (site === 86) return drawAngi(block, ox, oz, solid, street, h)
   const seed = Math.abs(Math.round(mx * 113 + mz * 73))
   const costa = mx > 737 && mx < 822 && mz > -1040 && mz < -900 && commercial
@@ -29445,17 +29504,20 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     style < 2
       ? [0xece7e2, 0xb5d0d4, 0xe2ede7, 0xe7d2bb, 0xd5dcce, 0xeac4ae, 0xfffbf7][seed % 7]
       : [0xf3e5d6, 0xe1ebee, 0xf8f5e8, 0xf5e1bf, 0xe1d8cb][seed % 5]
-  const roof = unare
-    ? 0x969696
-    : h <= 7 && !commercial && !warehouse
-      ? localRoof(seed, coverAt(mx, mz))
-      : lightRoof[seed % 6]
+  const roof = campus
+    ? campus.roof
+    : unare
+      ? 0x969696
+      : h <= 7 && !commercial && !warehouse
+        ? localRoof(seed, coverAt(mx, mz))
+        : lightRoof[seed % 6]
   const ring = []
   for (let i = 0; i < p.length - 2; i += 2) ring.push(new THREE.Vector2(p[i] - ox, p[i + 1] - oz))
   if (district) drawDistrict(block, district, ox, oz, surfaces, street)
   if (!district && !roofCache.has(block))
     roofCache.set(block, THREE.ShapeUtils.triangulateShape(ring.slice(), []))
   const pitched =
+    !campus &&
     height <= 6.5 &&
     !warehouse &&
     !commercial &&
@@ -29476,6 +29538,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
   if (
     !district &&
     !pitched &&
+    !campus &&
     !street &&
     !warehouse &&
     !site &&
@@ -29496,7 +29559,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
       solid.tri(a, b, c, roof)
     }
   const retail = retailByBlock.get(block)
-  const plainHome = !district && !site && !unare && !front && !retail && !commercial
+  const plainHome = !campus && !district && !site && !unare && !front && !retail && !commercial
   const apartments = plainHome && guayanaApartments.get(block)
   const gateEdge =
     street &&
@@ -29528,6 +29591,15 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     const at = (d, y, f = 0) => [a.x + ux * d - uz * f * side, y, a.y + uz * d + ux * f * side]
     const panel = (from, to, y1, y2, f, col) =>
       solid.quad(at(from, y1, f), at(to, y1, f), at(to, y2, f), at(from, y2, f), col)
+    if (campus) {
+      // District meshes already supply their own eaves and roof planes.
+      if (!district) teachingFace(campus, solid, at, len, 0, h, street)
+      continue
+    }
+    if (loeflingTowers.has(block)) {
+      loeflingFace(solid, at, panel, len, h, street, uz * side < 0)
+      continue
+    }
     if (apartments) {
       const along = Math.abs(ux * cos(apartments.angle) + uz * sin(apartments.angle)) > 0.76
       apartmentFace(
@@ -29589,7 +29661,10 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
       }
       continue
     }
-    if (!district && h - base > 0.2)
+    if (!district && h - base > 0.2) {
+      // Vary the first window on neighbouring low-rise houses. Keep complete
+      // floors and the original UV scale, including on angled side walls.
+      const phase = plainHome && style < 3 ? ((seed + i * 3) % 4) * 0.25 : 0
       uvQuad(
         walls,
         at(0, base),
@@ -29597,7 +29672,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
         at(len, h),
         at(0, h),
         tint,
-        128 * style + 0.01,
+        128 * style + phase + 0.01,
         0.005,
         style === 6
           ? len / 12
@@ -29606,6 +29681,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
             : bays - 0.02,
         style === 6 ? (h - base) / 5 : floors / (style >= 4 ? 5 : 3) - 0.01
       )
+    }
     if (storefront && central) {
       const bays = baysByEdge?.get(i) ?? new Array(Math.max(1, Math.round(len / 12))).fill(null)
       arcadeFront({ surfaces, at, panel, side, len, bays, base, name: front?.name, seed: seed + i })
@@ -29868,6 +29944,920 @@ function prism(batch, x, z, w, d, base, top, wall, roof = wall, angle = 0) {
     batch.quad([q[0], base, q[2]], [p[0], base, p[2]], p, q, wall)
   })
 }
+
+</script>
+    <script>
+// © OpenStreetMap contributors · ODbL 1.0 · see MAP-LICENSE.md
+// tools/education.py · OSM way, higher education flag, building indices
+const educationParcels = [
+[138150317,0,57053,63829],
+[138184406,0,34658,43240,50709],
+[138184628,0,34740,34871,35542,35579,35603,36224,48842],
+[156339317,1,24748,24749,24750,24751,24752,24753,24754,24756,24757,24758,24759,24760,31829,32872,32884,33065,33070,62009],
+[156339319,1,26727,27184,27628,27728,27757,27840,28190,28626,29011,31490,58025],
+[157001253,0,24816,32288,32444,55564,66189],
+[158100874,1,24747,24755,25081,25082,25083,25084,40094,53532],
+[158102421,0,38150],
+[158136502,0,36476,37376,40483,47751,55869,59270,59626,63836,64253],
+[189307827,0,24076,24077,24078,24079,24080],
+[524791438,0,27485,28980,56053,56073,56172],
+[524797919,0,26803,26982,27106,27114,27393,28051,28593,30462,31836,31883,32044,33340,33368,59811,60891,63456],
+[524920494,0,34717,35392,35508,40778,44879],
+[524957043,0,52566],
+[524957044,0,34155,34546,36380,36401,36436,36687,37233,37621,50235,51624,51729,53633,63451,63514,65394,66375,66389],
+[524983936,1,34176,38273,51301,51803,52165,58451,64250,65641],
+[524983978,0,29544,29885,31386,31758,31979,31994,32009],
+[525001392,0,34978,35829,35832,36629,36874,37159],
+[525014178,0,41038,41391,41561,49515,56044],
+[525014180,0,37242,38979,45249,61547],
+[525986846,0,35713,39348,40500,42521,48346],
+[527109244,0,24609,34124,44792,58271,61986],
+[527171774,0,39331,45213,56144,56752,57814,58042,60137],
+[527301972,0,36182,36352,36967,38560,40267,40694,44985,49940,53054],
+[527301976,0,34120,34229,52164],
+[527301977,0,35604,43921,53708,56389],
+[527303011,0,35030,50562,63910],
+[527303014,0,59040],
+[528890786,0,38176,43037,50314,50546],
+[528894664,0,34096],
+[528894666,0,34193,34936,37839,37992,39134,42464,45375,48867,66501],
+[529252849,0,48768],
+[529254111,0,34750,35687,36856,39839,43300,47804,51165,52825,55682],
+[608176645,0,1343],
+[608425700,0,2836,2837,2838,2839],
+[608471702,0,1533,1534],
+[608471772,0,2271],
+[610342142,0,5407,5408],
+[634017370,1,3621],
+[634017379,1,3624],
+[634017381,1,3625],
+[634017384,1,3626],
+[634017387,1,3627],
+[634042792,1,3641,3642,3643,3645,3646,3648,3649,3650,3651],
+[634874281,0,3702],
+[634874282,0,3703],
+[634874298,0,3704,3705,3706,3709,3710,3711,3712],
+[634874313,0,3665,3666,3667,3668,3669,3670,3671,3672,3673,3674,3675,3676,3677,3678,3679,3680,3681,3682,3683,3684,3685,3686,3687,3688,3689,3690,3691,3692,3693,3697,3698,3713],
+[635820961,0,7952,7953],
+[635820971,0,3714],
+[635820981,0,3716,3717,3718,3719,3720,3721,3722],
+[635821150,1,3728],
+[636025152,0,3741],
+[636025173,1,3742,3743],
+[636047480,0,3755,3756,3757],
+[642166829,0,8085],
+[642166848,0,8086],
+[642166891,0,8088,8089,8090],
+[642864948,0,9148,9149,9150,9151,9152,9153,9154,9155],
+[643163965,0,9544],
+[643420712,0,9916],
+[647402578,0,11886],
+[648316196,0,12600,12601],
+[648316197,0,12602,12603,12604],
+[648714222,0,12607,12608,12609,12610,12611,12612,12613,12614,12615,12616,12617,12618,12619],
+[648714245,0,12624],
+[648714255,0,12625,12626],
+[648714265,0,12627,12628],
+[648910318,0,12629],
+[648910331,0,12630,12631,12632,12633],
+[648910334,0,12634],
+[649615258,0,13762],
+[650803838,0,14500,14501,14502],
+[650803846,0,14504],
+[650813111,0,14505],
+[650813122,0,14507,14508],
+[651981353,0,15159],
+[652966408,0,16114],
+[678242876,0,17695],
+[678535961,1,18152],
+[678535962,1,18153],
+[678535963,1,18154],
+[678535964,1,18155],
+[678535965,1,18156],
+[678535966,1,18157],
+[678535967,1,18158],
+[678535968,1,18159],
+[678535969,1,18160],
+[678535970,1,18161],
+[678535972,1,18163],
+[678535973,1,18164],
+[678535974,1,18165],
+[679320324,0,18564],
+[681001877,0,20713],
+[681406646,0,21307],
+[681406647,0,21308],
+[681647451,0,21723,25805,25806,25807,25808,25809,25810],
+[681870911,0,21801],
+[681987812,1,22206],
+[682009699,1,22209,22211,22212],
+[682011281,0,22213,22214],
+[683468563,0,22919],
+[684269855,0,23803,23804,23805,23806],
+[684392828,1,23881,23882,23883,23884,23885,23886,23887,23888,23889,23890,23891,23892,23893,23894,23895,23896,23898,23900,23901,23902,23903,23904,23905,23906,23907,23908,23909],
+[684392829,1,5915,23911,23913,23914,23915,23916,23918],
+[684392830,1,23919,23920,23921,23922,23923,23924,23925,23926,23927,23928,23929,23930,23931,23932,23933],
+[684685369,1,23953,23957,23958,23959,23960,23962,23963,23964,23965,23966,23967,23968,23969,23970,23971,23972,23973,23974,23975,23976,23977,23978,23979,23980,23981,23982,23983,23984,23985,23986,23987,23988,23989,23990,23991,23992,23993,23994],
+[881621359,0,26320,26470,27779,28128,28133,28262,30300,31309,61940],
+[881731439,0,28443,31100,33724,33804],
+[881731440,0,33694],
+[881731444,0,31603,33695],
+[881756406,0,24929,24930,24931,24932],
+[881756413,0,24310,24927,26234,32089],
+[881940953,0,26486,27279,27580,28227,31315,31372],
+[881940958,1,24213],
+[881956665,0,26041,26584,26629,26632,27097,27535,27807,29204,29273,30447,32774,55559,56777,57317,58603,58982,61251,61847,62076,66055],
+[881956669,0,25023,25024,32807],
+[881956672,0,25022],
+[882334513,0,24815],
+[882334514,0,26049,27195,28784,29475,30779,31112,61227],
+[882334515,0,24226],
+[882334516,0,24227],
+[882334520,0,24229],
+[882334521,0,25088,25089,25090,25091,25092,25093,25094,25095,25096,25097,25098,25099],
+[882334523,0,24231],
+[882334525,0,24817],
+[882334528,0,24234],
+[882334530,0,26275,26321,27457,27711,28239,28483,29071,29126,29597,31943,56547,59513,66000],
+[886996050,0,24277],
+[887363457,0,24301],
+[887466429,0,24308],
+[887676185,0,55573,55692,55876,55933,55951,56735,59239,66338],
+[887699756,0,26728,28976,31965],
+[887870111,1,24339],
+[887909910,0,24349],
+[887909911,0,24350],
+[887982432,1,24352],
+[887992496,0,26230,26533,27384,29519,32836],
+[888005100,0,55575,55631,55821,55912,56157,56166,56284,56308,56338,56441,56475,56501,56502,56637,56926,60953,60981,63953],
+[891375149,0,26125,27007,28015,30235,32535,61066,64554],
+[895006693,0,24507],
+[898005538,0,24574],
+[899477035,0,24612],
+[899660398,0,24617],
+[902097799,0,24769],
+[916014568,0,24865],
+[916014569,0,24866],
+[917605862,0,24889],
+[918219437,1,24895],
+[918682819,0,24907],
+[919238133,1,24936],
+[921084975,0,25047],
+[921326928,0,25051],
+[1454908915,0,25384],
+[1458600573,0,25560],
+[1458600574,0,25561],
+[1458600575,0,25562],
+[1458600576,0,25563],
+[1460798186,0,25649],
+[1460798187,0,25650],
+[1460798188,0,25651],
+[1467678567,1,25774],
+]
+
+</script>
+    <script>
+// Campus walls share the block's roof, culling, draw batches and collision grid.
+// Fit the glazing into structural bays in metres. A perspective change must
+// never create extra floors or apply shop signs to a classroom.
+const campusWalls = new Map()
+function schoolPalette(wall, trim, roof, levels = 0, fins = false) {
+  return { wall, trim, roof, levels, fins }
+}
+const schoolFinishes = [
+  schoolPalette(0xf5eddb, 0x337488, 0xb8674a),
+  schoolPalette(0xf3dbab, 0xa55137, 0xd2c6aa),
+  schoolPalette(0xe2e7d9, 0x3f8061, 0xaebdc2),
+  schoolPalette(0xf3f0da, 0x4d6a98, 0xad5542),
+]
+const university = schoolPalette(0xb16a4c, 0xf0e3cc, 0xd6c7b3, 0, true)
+const ucab = schoolPalette(0xba6b50, 0xe2d9ca, 0xe3dfd2, 4)
+const firstModule = schoolPalette(0xbd7354, 0xede1cc, 0x74928b, 2)
+const mendez = schoolPalette(0xd7e4ee, 0x366695, 0xe0dacc, 2)
+const proceres = schoolPalette(0xe3dfc9, 0xae4c38, 0xb65741, 3)
+for (const [id, higher, ...indices] of educationParcels) {
+  const palette = higher ? university : schoolFinishes[id % schoolFinishes.length]
+  for (const i of indices) {
+    const b = city.blocks[i]
+    // Keep hand-authored landmarks and named facades. A parcel match
+    // describes use, it doesn't identify the architecture of every outbuilding.
+    if (
+      signatureBuilding(b) ||
+      facadeSites.has(b) ||
+      namedFronts.has(b) ||
+      districtModels.get(b)?.name
+    )
+      continue
+    campusWalls.set(b, palette)
+  }
+}
+for (const [finish, ids, height] of [
+  [ucab, [24102, 24103, 24104, 24105], 15.4],
+  [firstModule, [24118, 24119, 24120], 7.6],
+  [schoolPalette(0xb3654b, 0xded7c5, 0x77948b, 3), [24116], 11.8],
+  [schoolPalette(0xd4dfd4, 0x597575, 0x819d90, 1), [24117, 24131, 24134]],
+  [mendez, [33698, 26214, 27727, 55983]],
+  [schoolPalette(0xe9c197, 0x995035, 0xb65e3b, 1), [33808]],
+  [schoolPalette(0xf3e8d0, 0x25547d, 0xaca999, 2), [25652]],
+]) {
+  for (const i of ids) {
+    const block = city.blocks[i]
+    if (height) block[0] = height
+    campusWalls.set(block, finish)
+  }
+}
+
+// Split the broad Los Próceres detection around an open, paved courtyard.
+// Append after all imported layers to preserve the stable indices above.
+function classroomWing(height, ring, finish) {
+  const b = [height, 0, [...ring, ring[0], ring[1]]]
+  city.blocks.push(b)
+  index(b, b[2], 1, 1)
+  campusWalls.set(b, finish)
+  return b
+}
+const proceresWings = [
+  classroomWing(10.5, [1257, 1078, 1294, 1097, 1287, 1111, 1250, 1092], proceres),
+  classroomWing(
+    4.3,
+    [1250, 1093, 1262, 1099, 1241, 1139, 1229, 1133],
+    schoolPalette(0xe8e7d6, 0x788962, 0xacac96, 1)
+  ),
+  classroomWing(
+    7.3,
+    [1268, 1054, 1288, 1064, 1280, 1079, 1260, 1069],
+    schoolPalette(0xe6dfc7, 0xa84d3b, 0x974a3c, 2)
+  ),
+  classroomWing(
+    6.6,
+    [1211, 1159, 1223, 1142, 1252, 1157, 1243, 1177],
+    schoolPalette(0xefece3, 0x879a69, 0xbf6850, 2)
+  ),
+]
+
+function teachingFace(profile, solid, at, len, bottom, top, street) {
+  const { wall, trim, fins } = profile
+  const height = top - bottom
+  const panel = (a, b, y, t, f, col) =>
+    solid.quad(at(a, y, f), at(b, y, f), at(b, t, f), at(a, t, f), col)
+  if (street && (profile === university || profile === ucab || profile === firstModule))
+    uvQuad(
+      solid,
+      at(0, bottom),
+      at(len, bottom),
+      at(len, top),
+      at(0, top),
+      wall,
+      -3328.01,
+      0.01,
+      -len / 3.2,
+      height / 3.4
+    )
+  else panel(0, len, bottom, top, 0, wall)
+  if (len < 2.7 || height < 2.1) return
+  const floors = profile.levels || clamp(Math.round(height / 3.6), 1, 7)
+  const rise = height / floors
+  const aisle = profile === ucab || profile === firstModule
+  const bays = clamp(Math.round(len / (fins ? 2 : 4.7)), 1, 28)
+  const width = (len - 0.8) / bays
+  const depth = aisle ? 0.96 : 0.42
+  for (let row = 0; row < floors; row++) {
+    const base = bottom + row * rise
+    const sill = base + rise * (row === 0 && aisle ? 0.045 : profile === proceres ? 0.42 : 0.32)
+    const lintel = base + rise * 0.84
+    // Dark transoms stay legible on the small aerial model.
+    panel(0.39, len - 0.39, sill, lintel, 0.035, aisle ? 0x28373d : 0x3c525c)
+    panel(0, len, base + rise * 0.9, base + rise, 0.07, trim)
+    if (!street) continue
+    solid.quad(at(0, lintel), at(len, lintel), at(len, lintel, depth), at(0, lintel, depth), 0x887d70)
+    panel(0, len, lintel, lintel + 0.14, depth, trim)
+    if (aisle && row > 0) {
+      panel(0, len, base, base + rise * 0.265, depth, wall)
+      panel(0, len, base + rise * 0.265, base + rise * 0.29, depth, 0xeee0ca)
+      panel(0, len, base - 0.14, base, depth, 0x745046)
+    }
+    for (let i = 0; i < bays; i++) {
+      const a = 0.4 + width * i,
+        b = a + width
+      const door = row === 0 && i === Math.floor(bays / 2) && len > 7
+      const glass = door ? base + 0.04 : sill + 0.07
+      const x = a + 0.11,
+        u = b - 0.08,
+        t = lintel - 0.17
+      // The district glass shader resolves the frame, blinds and open panes.
+      // Author a different stable UV phase for each bay instead of extra mullion geometry.
+      uvQuad(
+        solid,
+        at(x, glass, 0.055),
+        at(u, glass, 0.055),
+        at(u, t, 0.055),
+        at(x, t, 0.055),
+        door ? 0x243238 : aisle ? 0x39434b : 0x425464,
+        -768.01 - i * 3,
+        row + 0.01,
+        fins ? -0.98 : -1.98,
+        0.98
+      )
+      if (!aisle) panel(a, b, lintel - 0.39, lintel - 0.33, 0.09, 0x9aaca9)
+      if (profile === ucab && row > 0) {
+        panel(a, b, base + rise * 0.32, base + rise * 0.35, depth, 0x423b33)
+        panel(a, b, base + rise * 0.79, base + rise * 0.84, depth, 0x755849)
+      }
+    }
+  }
+  if (!street) return
+  for (let i = 0; i <= bays; i++) {
+    const x = 0.4 + i * width
+    const w = fins ? 0.095 : 0.145
+    const d = fins ? 0.77 : aisle ? depth + 0.05 : 0.2
+    panel(x - w, x + w, bottom, top, d, fins ? 0xcb774d : aisle ? wall : 0xf4e9d4)
+    for (const s of [-w, w])
+      solid.quad(
+        at(x + s, bottom),
+        at(x + s, top),
+        at(x + s, top, d),
+        at(x + s, bottom, d),
+        fins ? 0x864731 : 0x9d8876
+      )
+  }
+  panel(0, len, bottom, bottom + 0.17, 0.12, 0x857566)
+}
+
+// Each tower has one continuous balcony elevation facing Av. Atlántico.
+// The return wall steps around a central service core on the opposite side.
+const loeflingTowers = new Set([city.blocks[25539], city.blocks[25540]])
+function loeflingFace(solid, at, panel, len, h, street, back) {
+  const brick = 0xaa5b47
+  const cap = 0xd6b094
+  const rise = h / 16
+  if (street)
+    uvQuad(solid, at(0, 0), at(len, 0), at(len, h), at(0, h), brick, -3328.02, 0, -len / 3.4, 16)
+  else panel(0, len, 0, h, 0, brick)
+  if (len < 5) return
+  panel(0, len, h - 0.45, h + 0.22, 0.07, cap)
+  if (len < 15) {
+    panel(0, len * 0.37, 0, h, 0.045, 0xa14f39)
+    panel(len * 0.37, len * 0.43, 0, h, 0.08, 0xe6b394)
+    return
+  }
+  for (let row = 0; row < 16; row++) {
+    const y = row * rise
+    if (back) {
+      for (const x of [0.18, 0.51, 0.74]) {
+        panel(x * len, (x + 0.13) * len, y + rise * 0.43, y + rise * 0.81, 0.08, 0x494846)
+      }
+      continue
+    }
+    for (const f of len > 24 ? [0.07, 0.57] : [0.122]) {
+      const left = len * f,
+        right = left + len * (len > 24 ? 0.36 : 0.746)
+      uvQuad(
+        solid,
+        at(left, y + 0.12, 0.1),
+        at(right, y + 0.12, 0.1),
+        at(right, y + rise * 0.94, 0.1),
+        at(left, y + rise * 0.94, 0.1),
+        0x314351,
+        -768.01,
+        row + 0.01,
+        -6.98,
+        0.98
+      )
+      const out = 1.42
+      solid.quad(
+        at(left, y + 0.1),
+        at(right, y + 0.1),
+        at(right, y + 0.1, out),
+        at(left, y + 0.1, out),
+        0x896358
+      )
+      panel(left, right, y, y + 0.21, out, cap)
+      panel(left, right, y + 0.21, y + 0.96, out - 0.06, 0x35414a)
+      if (!street) continue
+      panel(left, right, y + 0.95, y + 1.03, out, 0xb5a395)
+      for (let k = 0; k <= 8; k++) {
+        const x = left + ((right - left) * k) / 8
+        panel(x - 0.04, x + 0.04, y + 0.18, y + 1, out, 0x202932)
+        if (k % 2 === 0) panel(x - 0.09, x + 0.09, y + 0.18, y + rise, 0.22, 0xc1ab9d)
+      }
+      if (row % 4 === 1) panel(left + 1, left + 3.2, y + 1.32, y + rise * 0.91, 0.17, 0x87989c)
+    }
+  }
+}
+
+const campusDestinations = new Map()
+for (const [id, blocks] of [
+  ['ucab-modulos', [24102, 24103, 24104, 24105, 24118, 24119, 24120]],
+  ['ucab-patio', [24116]],
+  ['gonzalo-mendez', [33698, 33808]],
+  ['gonzalo-mendez-i', [26214, 27727, 55983]],
+  ['iberoamericano', [25652]],
+  ['torres-loefling', [25539, 25540]],
+])
+  for (const i of blocks) campusDestinations.set(city.blocks[i], secondaryViews.get('#' + id))
+for (const wing of proceresWings) campusDestinations.set(wing, secondaryViews.get('#los-proceres'))
+
+// Leave the sports courts and reconstructed public forecourts free of
+// randomly placed vegetation. The schools place their own palms here.
+function campusGround(x, z) {
+  if (x < -660 || x > 2230 || z < -1755 || z > 1185) return false
+  return (
+    (x > 1210 && x < 1308 && z > 1076 && z < 1156) ||
+    (x > 652 && x < 777 && z > 345 && z < 432) ||
+    (x > 1960 && x < 2009 && z > -65 && z < -28) ||
+    (x > 1991 && x < 2120 && z > -97 && z < 22 && Math.abs(z + 0.88 * (x - 1991)) < 16) ||
+    (x > 1792 && x < 1846 && z > -96 && z < -52) ||
+    (x > -643 && x < -561 && z > -284 && z < -224) ||
+    (x > 300 && x < 341 && z > -1714 && z < -1674)
+  )
+}
+
+</script>
+    <script>
+// Local +Z faces the visitor. Reuse the existing landmark materials and
+// sign atlas. No campus adds a frame callback, network request or light.
+function buildCampuses({ site }) {
+  const cream = 0xf1e5ca,
+    brick = 0xb9654a,
+    steel = 0x344449,
+    glass = 0x345266
+  function canopy(s, x, z, w, depth, h, trim) {
+    s.box(x, z, w, depth, h, h + 0.28, trim, cream)
+    for (const side of [-1, 1]) {
+      s.box(x + side * (w / 2 - 0.55), z + depth / 2 - 0.65, 0.33, 0.34, 0, h, cream)
+      s.box(x + side * (w / 2 - 0.55), z + depth / 2 - 0.65, 0.43, 0.45, 0, 0.34, 0x918a76)
+    }
+    s.face(x, z + depth / 2 + 0.03, w, h - 0.09, h + 0.03, 0x716450)
+  }
+  function fence(s, x, z, w, c) {
+    s.box(x, z, w, 0.21, 0, 0.48, c)
+    for (const y of [0.6, 1.96]) s.face(x, z, w, y, y + 0.08, steel)
+    const count = Math.ceil(w / 0.24)
+    for (let i = 0; i <= count; i++) {
+      const a = x + w * (i / count - 0.5)
+      if (i % 14 === 0) s.box(a, z, 0.18, 0.18, 0, 2.18, c)
+      else s.face(a, z + 0.02, 0.051, 0.46, 2.07, steel)
+    }
+  }
+  function planter(s, x, z, tree) {
+    s.box(x, z, 3.8, 1.6, 0, 0.38, brick, 0x554834)
+    for (let i = -2; i <= 2; i++) s.scrub(x + 0.63 * i, z, 0.94 + 0.15 * cos(i))
+    if (tree) s.tree(x, z, tree, true)
+  }
+
+  // UCAB. Two carriageways enter the western opening at different angles.
+  // Keep both lanes clear and set the sentry booth on the traffic island.
+  {
+    const s = site('Acceso UCAB', 1822.5, -72.4, -1.21, 39)
+    canopy(s, 0, 0, 19.3, 6.6, 4.85, cream)
+    s.box(0, 3.29, 19.4, 0.24, 4.45, 5.34, 0xe4d7bc)
+    s.label('UCAB    GUAYANA', 0, 4.91, 3.44, 10.4, 0.87, '#17455c')
+    for (const x of [-7.8, -6.93, -6.06]) {
+      s.face(x, 3.45, 0.8, 4.5, 5.3, x === -7.8 ? 0x168359 : x === -6.93 ? 0xe7b533 : 0x2684a4)
+    }
+    for (const side of [-1, 1]) {
+      s.box(10.75 * side, -0.5, 3.2, 0.5, 0, 3.18, brick)
+      planter(s, side * 12, 1.2, 7 + side)
+      for (let j = 0; j < 4; j++) s.tree(side * 14, -7 - j * 8, 7 + (j % 3), j % 2 === 1)
+    }
+    s.box(0, -0.6, 2.2, 9, 0, 0.18, 0xe1af42, 0xb6ad99)
+    s.box(0, -0.8, 1.9, 3.1, 0.18, 1.2, brick)
+    s.box(0, -0.8, 1.86, 3.04, 1.2, 2.42, glass)
+    s.box(0, -0.8, 2.7, 4.1, 2.42, 2.66, cream)
+    for (const x of [-0.88, 0, 0.88]) s.face(x, 0.75, 0.09, 1.18, 2.46, steel)
+    for (const x of [-1.42, 1.42]) {
+      s.box(x, 2, 0.25, 0.34, 0, 0.98, 0xe9af3b)
+      s.bar([x, 0.98, 2], [x * 1.4, 4.1, 2], 0.09, 0xe9e9dc)
+      for (let i = 1; i < 6; i += 2)
+        s.face(x * (1 + i / 15), 2.11, 0.16, 0.98 + i * 0.52, 1.23 + i * 0.52, 0xc64235)
+    }
+  }
+  {
+    const s = site('Acceso sur UCAB', 1911.3, 92.8, 0.36, 29)
+    canopy(s, 0, 0, 11.4, 4, 3.45, 0xeee6d7)
+    s.label('UCAB', 0, 3.51, 2.05, 3.3, 0.76, '#17627b')
+    for (const x of [-6.8, 6.8]) planter(s, x, 1.8, 8)
+    s.flat(0, 0, 9, 12, 0.083, 0xc8bbab)
+    s.flat(0, 14.6, 4.3, 17.2, 0.072, 0xd4c2a5)
+    for (let i = 0; i < 9; i++) s.flat(0, 6.2 + 2 * i, 4.26, 0.052, 0.083, 0x807363)
+    for (const x of [-3.9, 3.9]) for (let i = 0; i < 5; i++) s.scrub(x, 6.2 + i * 1.55, 1.09)
+    for (let i = 0; i < 5; i++) s.flat(0, 3.3 + i * 0.48, 9, 0.11, 0.1, 0x8f7866)
+  }
+  // Brick teaching wings step along the diagonal. Stair towers face the
+  // internal access road. End walls are recessed between the long galleries.
+  for (const [x, z] of [
+    [2102, -88.4],
+    [2066.5, -65.6],
+    [2042.8, -33.1],
+    [2005, -11.3],
+  ]) {
+    const s = site('Módulo UCAB', x, z, -2.415, 36)
+    s.box(0, 0, 6.4, 3.1, 0, 16.35, brick, cream)
+    s.face(0, 1.57, 4.95, 0.27, 15.39, glass)
+    for (let i = -2; i <= 2; i++) s.face(i * 1.19, 1.61, 0.092, 0.18, 15.45, 0x202d32)
+    for (let i = 1; i <= 8; i++) {
+      s.face(0, 1.64, 4.98, i * 1.89, i * 1.89 + 0.13, 0x91a0a1)
+      s.face(0, 1.66, 4.92, i * 1.89 - 0.34, i * 1.89, i % 2 ? 0x577484 : 0x324d60)
+    }
+    s.box(0, 0, 7.04, 3.8, 16.35, 16.66, cream)
+    canopy(s, 0, 2.65, 7.15, 3.8, 3.14, cream)
+    for (const dx of [-5.3, 5.3]) planter(s, dx, 2.7, 0)
+  }
+  {
+    const s = site('Primer módulo UCAB', 1939.7, -47, -1.194, 97)
+    // Repeated covered walk on the parking side, interrupted at classroom doors.
+    for (let i = -8; i <= 8; i++) {
+      const x = i * 6.7
+      s.box(x, 9.68, 0.22, 0.23, 0, 3.06, 0xbfb39f)
+      if (i % 3 === 1) s.tree(x + 1.7, 12.5, 7.7)
+    }
+    s.box(0, 8.43, 111, 3.9, 3.06, 3.31, 0xccbfa9, 0x769188)
+    s.flat(0, 8.77, 111, 4.56, 0.066, 0xcdbfa8)
+  }
+  // The concrete shell above the stage flares towards the upper storey.
+  // An elliptical section keeps the sightline open from the grass seating.
+  {
+    const s = site('Aula Magna y anfiteatro UCAB', 1978.2, -55.8, 0.35, 54)
+    const edge = (i, y, r) => [6.3 + r * sin(i * 0.091), y, r * 0.54 * cos(i * 0.091) - 1]
+    for (let i = -12; i < 12; i++) {
+      const color = i % 2 ? 0xbeb9a9 : 0xc5c0b1
+      const a = edge(i, 0, 6),
+        b = edge(i + 1, 0, 6),
+        u = edge(i, 12.6, 10.6),
+        v = edge(i + 1, 12.6, 10.6)
+      s.d.quad(a, b, v, u, color)
+      for (let j = 1; j < 5; j++) {
+        const y = j * 2.52,
+          r = 6.025 + j * 0.92
+        s.d.quad(
+          edge(i, y, r),
+          edge(i + 1, y, r),
+          edge(i + 1, y + 0.043, r + 0.016),
+          edge(i, y + 0.043, r + 0.016),
+          0xa39a8b
+        )
+      }
+      s.d.tri(u, v, [6.3, 12.6, -4], 0xe9e2d4)
+      if ([2, 3, 4, 7, 8, 9, 14, 15, 16, 19, 20, 21].includes(i + 12))
+        s.d.quad(
+          edge(i, 9.1, 9.48),
+          edge(i + 1, 9.1, 9.48),
+          edge(i + 1, 10.6, 10.04),
+          edge(i, 10.6, 10.04),
+          steel
+        )
+    }
+    s.flat(0, 5.2, 31, 9.2, 0.086, 0xb4a28a)
+    s.box(4, 5.2, 16, 5.4, 0.08, 0.39, 0x9e8774, cream)
+    for (const dx of [-9, -4, 14]) {
+      s.box(dx, 5, 0.31, 0.32, 0, 3.7, cream)
+      s.box(dx, 2.1, 0.26, 6.3, 3.47, 3.72, cream)
+    }
+    s.box(-6.5, 5, 5.4, 0.28, 3.45, 3.72, cream)
+    for (let i = -8; i <= 8; i++) s.flat(i * 1.74, 9.06, 1.49, 1.6, 0.09, 0xd7cbb5)
+    // Stepped amphitheatre around the central lawn, with an aisle each side.
+    const point = (i, r, h) => [r * sin(i * 0.093), h, 5 + 0.77 * r * cos(i * 0.093)]
+    for (let j = 0; j < 5; j++)
+      for (let i = -13; i < 13; i++) {
+        if (i === -9 || i === 8 || (i >= -1 && i <= 1)) continue
+        const r = 14.3 + j * 0.98,
+          h = 0.21 + j * 0.23
+        s.d.quad(point(i, r, 0), point(i + 1, r, 0), point(i + 1, r, h), point(i, r, h), 0x96796a)
+        s.d.quad(
+          point(i, r, h),
+          point(i + 1, r, h),
+          point(i + 1, r + 0.96, h),
+          point(i, r + 0.96, h),
+          0xcbad94
+        )
+      }
+    for (const x of [-11.5, 12.5]) s.tree(x, 8.8, 7.45, true)
+    // Raised white UCAB letters laid into the grass, readable from the air.
+    const glyphs = ['101101101101111', '111100100100111', '010101111101101', '110101110101110']
+    glyphs.forEach((glyph, k) => {
+      for (let i = 0; i < 15; i++)
+        if (glyph[i] === '1')
+          s.box(
+            (k * 4 + (i % 3) - 7) * 0.72,
+            11.4 + 0.58 * Math.floor(i / 3),
+            0.736,
+            0.59,
+            0.07,
+            0.16,
+            cream
+          )
+    })
+  }
+  buildSportsCourts(site)
+  buildSchools(site, canopy, fence, planter)
+  for (const [x, z] of [
+    [1571.4, 392.1],
+    [1595.6, 445.7],
+  ]) {
+    const s = site('Residencias Loefling Plaza', x, z, -1.03, 63)
+    for (const [y, w, l] of [
+      [48.3, 36, 13],
+      [51.64, 24, 10],
+    ]) {
+      s.box(0, 0, w, l, y - 0.43, y + 2.68, 0xa85a43, 0xd2b5a2)
+      s.box(0, 0, w + 1.3, l + 1.4, y + 2.68, y + 3.04, 0xc79a7c, 0xf1d8bb)
+      for (const side of [-1, 1]) s.face(0, side * (l / 2 + 0.05), w - 4, y + 0.51, y + 2.16, glass)
+      for (let i = -w / 2 + 2; i < w / 2; i += 2.75)
+        s.face(i, l / 2 + 0.1, 0.37, y + 0.48, y + 2.2, brick)
+    }
+    canopy(s, 0, 9.1, 8.8, 5.3, 3.36, brick)
+    for (const dx of [-15, -7, 8, 16]) planter(s, dx, 11.5, 6 + sin(dx))
+  }
+}
+
+const padelCenters = [
+  [2133.14, -263.75],
+  [2146.52, -265.46],
+]
+function buildSportsCourts(site) {
+  const steel = 0x243941,
+    white = 0xf1efe3
+  const s = site('Pádel UCAB', 2133.14, -263.75, 0.127, 42)
+  s.flat(6.75, 0, 29, 24.6, 0.073, 0xc0ab91)
+  for (const x of [0, 13.49]) {
+    s.flat(x, 0, 10, 20, 0.095, 0x25859c)
+    for (const side of [-1, 1]) {
+      s.flat(x, side * 6.95, 10, 0.09, 0.12, white)
+      s.flat(x, side * 3.5, 0.082, 7, 0.12, white)
+      for (const i of [-5, -2.5, 0, 2.5, 5]) s.box(x + i, side * 10, 0.105, 0.105, 0, 3.95, steel)
+      for (const z of [-8, -6, -4, -2, 2, 4, 6, 8])
+        s.box(x + side * 5, z, 0.11, 0.11, 0.08, Math.abs(z) > 5 ? 4 : 3.12, steel)
+      for (const y of [0.21, 2.97, 3.96]) {
+        s.face(x, side * 10, 10.15, y, y + 0.087, steel)
+        for (const d of [-1, 1]) {
+          s.bar([x + side * 5, y, d * (y > 3 ? 6 : 2)], [x + side * 5, y, d * 10], 0.05, steel)
+        }
+      }
+      for (let i = 0; i <= 40; i++) s.face(x - 5 + i / 4, side * 10, 0.026, 3, 4, steel)
+      for (const y of [3.25, 3.5, 3.75]) s.face(x, side * 10, 10, y, y + 0.025, steel)
+      // Narrow diagonal highlights on clear panels leave the court visible.
+      for (let i = -4; i < 5; i += 2.5)
+        s.d.quad(
+          [x + i, 0.25, side * 10],
+          [x + i + 0.1, 0.25, side * 10],
+          [x + i + 0.68, 2.98, side * 10],
+          [x + i + 0.59, 2.98, side * 10],
+          0x92babb
+        )
+      for (const z of [-6, 6]) {
+        s.box(x + side * 5, z, 0.15, 0.15, 4, 6, steel)
+        s.box(x + side * 5, z, 0.37, 1.23, 5.94, 6.26, 0xcdd4d2)
+      }
+      s.box(x + side * 5, 0, 0.12, 0.12, 0, 1.17, steel)
+    }
+    for (let i = 1; i <= 9; i++) s.face(x, 0, 10, i * 0.099, i * 0.099 + 0.028, steel)
+    s.face(x, 0, 10, 0.97, 1.06, white)
+  }
+  s.box(6.75, 10, 3.1, 0.2, 0, 1.16, steel)
+  s.label('PÁDEL', 6.75, 0.64, 10.12, 2.91, 0.73, '#1d5756')
+  // Posts and open nets sit on the end lines of all three mapped pitches.
+  for (const [, kind, sport, p] of grounds.ucab.features) {
+    if (kind !== 'pitch' || sport !== 'soccer' || p.length !== 10) continue
+    const span = hyp(p[2] - p[0], p[3] - p[1]),
+      depth = hyp(p[6] - p[0], p[7] - p[1])
+    const a = span < depth ? 0 : 2
+    const pitch = site(
+      'Fútbol UCAB',
+      (p[0] + p[4]) / 2,
+      (p[1] + p[5]) / 2,
+      atan2(p[a + 1] - p[a + 3], p[a + 2] - p[a]),
+      Math.max(span, depth) * 0.6
+    )
+    const w = Math.min(span, depth) > 40 ? 7.32 : 3.7,
+      h = w > 5 ? 2.44 : 2
+    for (const side of [-1, 1]) {
+      const z = (side * Math.max(span, depth)) / 2
+      for (const x of [-w / 2, w / 2]) pitch.box(x, z, 0.14, 0.14, 0, h, white)
+      pitch.box(0, z, w + 0.14, 0.14, h, h + 0.14, white)
+      for (let i = -8; i <= 8; i++)
+        pitch.bar([(w * i) / 16, h, z], [(w * i) / 16, 0, z + side * 1.35], 0.019, 0xd8d5bb)
+    }
+  }
+}
+
+function buildSchools(site, canopy, fence, planter) {
+  const cream = 0xf1e7cf,
+    blue = 0x335a85,
+    red = 0xb44635,
+    metal = 0x2c3f49
+  // Los Próceres, Los Olivos. Recessed entry and a low green gallery on
+  // the right side of the forecourt, as seen from the parking spaces.
+  {
+    const s = site('Los Próceres', 1268.5, 1101.5, -0.476, 78)
+    s.flat(6, 19.2, 29.2, 38.4, 0.069, 0x968f81)
+    s.flat(6, 4, 29.4, 8, 0.08, 0xc6b9a2)
+    for (let i = -2; i <= 5; i++) s.flat(i * 3.48, 21.2, 0.14, 7.8, 0.09, 0xf8d67c)
+    for (const x of [-6.2, 5.68, 10.7, 15.7]) {
+      s.box(x, 8, 4.85, 0.29, 0.09, 0.28, 0xeab141)
+      planter(s, x, 5.1, x > 9 ? 6.1 : 3.9)
+    }
+    for (let i = -2; i <= 4; i++) s.box(i * 3.48, 17, 1.43, 0.2, 0.09, 0.21, 0xdca33d)
+    canopy(s, 0, 3.1, 9.3, 5.8, 3.28, 0xb6c396)
+    s.box(0, 6, 9.4, 0.35, 3.33, 4.15, 0xbaca9d)
+    s.label('COLEGIO LOS PRÓCERES', 0, 3.77, 6.2, 8.95, 0.74, '#b6c697', '#243c4c')
+    for (const x of [-3.2, -2.35, 2.35, 3.2]) s.box(x, 5.22, 0.42, 0.46, 0, 3.26, 0xe1bd72)
+    s.face(0, 1.38, 6.6, 0.09, 3.18, 0x2e393a)
+    for (let i = -3; i <= 3; i++) s.face(i, 1.41, 0.073, 0.12, 3.18, metal)
+    for (let i = 0; i < 3; i++)
+      s.box(0, 6.61 + i * 0.41, 6.1, 0.42, 0.08, 0.53 - 0.14 * i, 0xb9957a, 0xd2bf9f)
+    for (const x of [-5.9, 6.3, 10.4, 14.5]) fence(s, x, 6.4, 3.82, 0x829977)
+    s.box(18.1, 11, 4.25, 22, 3.03, 3.32, 0x9cad8b)
+    for (let i = 1; i < 22; i += 4) s.box(16.1, i, 0.18, 0.18, 0, 3.03, cream)
+    s.tree(13, 9.4, 8.4)
+    for (const x of [-19, 16]) s.tree(x, 35, 8.5)
+    fence(s, -13.2, 39, 16.8, cream)
+    fence(s, 13.2, 39, 16.8, cream)
+    for (const x of [-5.2, 5.2]) s.box(x, 39, 0.55, 0.55, 0, 3.1, red)
+  }
+  {
+    const s = site('Colegio Iberoamericano', -602, -268.1, 0.345, 58)
+    s.flat(0, 8, 50, 15, 0.083, 0xc3b9a6)
+    canopy(s, 0, 3.9, 13, 7, 3.4, blue)
+    s.box(0, 7.3, 13.04, 0.4, 3.09, 4.17, blue)
+    s.label('COLEGIO IBEROAMERICANO', 0, 3.65, 7.54, 12.2, 0.94, '#264c76')
+    for (const side of [-1, 1]) {
+      fence(s, side * 15.6, 12.2, 19, cream)
+      s.box(side * 6.1, 12.2, 0.65, 0.64, 0, 2.84, blue)
+      for (const k of [10, 18]) planter(s, side * k, 9, 6.5)
+      for (let i = 0; i < 4; i++) s.box(side * 17, 5 + i * 0.6, 15, 0.43, 3.13, 3.25, cream)
+    }
+    s.face(0, 0.65, 6.1, 0.09, 3.1, metal)
+    for (let i = -3; i <= 3; i++) s.face(i * 0.8, 0.67, 0.055, 0.08, 3.1, 0xa5aaa3)
+  }
+  {
+    const s = site('Gonzalo Méndez I', 317.6, -1699, 0.64, 62)
+    s.flat(0, 10, 26, 19.75, 0.064, 0xcabca3)
+    canopy(s, 0, 3.3, 12.4, 5, 3.24, blue)
+    s.label('GONZALO MÉNDEZ  I', 0, 3.36, 5.9, 9.38, 0.89, '#265179')
+    for (const side of [-1, 1]) {
+      planter(s, side * 8.4, 6.8, 6.7)
+      fence(s, side * 10, 12, 10, cream)
+    }
+    s.box(-9, 17, 2.2, 2.2, 0, 0.39, 0xb49671)
+    s.box(-9, 17, 0.93, 0.93, 0.39, 1.34, 0x785a47)
+    s.band(-9, 17, 0.46, 1.34, 0.26, 2.03, 0x473b2f)
+    s.band(-9, 17, 0.26, 2.03, 0, 2.38, 0x564334)
+  }
+  {
+    const s = site('Gonzalo Méndez II', 679, 369.3, -2.737, 54)
+    s.box(0, 1.14, 16, 3, 0, 5.65, 0xe4ac75)
+    s.box(-4.7, 0.62, 4.8, 4.8, 0, 7.59, 0xe6a267)
+    s.box(-4.7, 0.62, 5.4, 5.2, 7.59, 7.88, blue)
+    s.face(-4.7, 3.05, 2.72, 5.89, 7.47, blue)
+    for (let j = -3; j <= 3; j++) s.face(-4.7 + j * 0.37, 3.07, 0.055, 5.89, 7.47, cream)
+    s.face(1.3, 2.7, 9.14, 0, 3.56, 0x66473d)
+    s.box(1.3, 2.88, 10.58, 0.74, 3.68, 4.08, blue)
+    s.box(1.4, 2.69, 10.6, 0.22, 4.36, 5.37, 0x984a3c)
+    for (let i = -16; i <= 16; i++) s.face(1.3 + i * 0.277, 2.83, 0.067, 0.7, 3.6, cream)
+    s.label('GONZALO MÉNDEZ  II', 2.92, 4.92, 2.86, 7.2, 0.81, '#994a3b', '#fff2c9')
+    for (let i = 0; i < 5; i++)
+      s.box(1.28, 3.04 + i * 0.42, 10, 0.44, 0, 0.77 - 0.15 * i, 0x8c5141, 0xc58265)
+    for (const x of [-13, 12]) fence(s, x, 2, 9.4, 0xe2a56f)
+    s.bar([1.22, 1.65, 2.99], [1.22, 0.98, 5.04], 0.044, blue)
+    for (const z of [3, 4.95]) s.bar([1.22, 0, z], [1.22, z < 4 ? 1.65 : 0.98, z], 0.041, blue)
+    for (let i = 0; i < 16; i++) {
+      const p = (t) => [-1.46 + 0.32 * cos((t * TAU) / 16), 4.89 + 0.32 * sin((t * TAU) / 16), 2.89]
+      s.d.tri(p(i), p(i + 1), [-1.46, 4.89, 2.89], 0xeebc60)
+    }
+    planter(s, 7.2, 5.1, 9.36)
+    planter(s, -10.5, 3.6, 5.6)
+  }
+  // A pair of continuous barrel vaults. Share each rib between roof strips.
+  {
+    const s = site('Gimnasio Gonzalo Méndez', 746, 390, 0.52, 48)
+    s.flat(0, 0, 36.3, 24.1, 0.09, 0x61879c)
+    for (const x of [-8.85, 8.85]) {
+      s.flat(x, 0, 15.2, 21.9, 0.11, 0x38748a)
+      for (const z of [-10, 0, 10]) s.flat(x, z, 14, 0.075, 0.13, cream)
+      for (const k of [-7, 7]) s.flat(x + k, 0, 0.08, 20, 0.13, cream)
+      const arc = (i, z, r = 1) => [
+        x + r * 8.85 * cos((i * Math.PI) / 18),
+        4.45 + r * 4.5 * sin((i * Math.PI) / 18),
+        z,
+      ]
+      for (let i = 0; i < 18; i++) {
+        s.d.quad(
+          arc(i, -12),
+          arc(i + 1, -12),
+          arc(i + 1, 12),
+          arc(i, 12),
+          i % 2 ? 0x507fa5 : 0x608bad
+        )
+        for (const z of [-12, 12]) {
+          s.bar(arc(i, z), arc(i + 1, z), 0.128, cream)
+          s.bar(arc(i, z, 0.84), arc(i + 1, z, 0.84), 0.09, metal)
+          s.bar(arc(i, z, 0.84), arc(i + 1, z), 0.063, cream)
+        }
+      }
+    }
+    for (const x of [-17.65, 0, 17.65])
+      for (let z = -12; z <= 12; z += 6) s.box(x, z, 0.29, 0.29, 0, 4.53, blue)
+    s.box(0, 12.04, 35.9, 0.35, 0, 0.79, blue, cream)
+  }
+  {
+    const s = site('Piscina Gonzalo Méndez', 722, 412, 0.52, 26)
+    s.flat(0, 0, 13.5, 21.2, 0.092, cream)
+    s.flat(0, 0, 10.2, 18.4, 0.121, 0x2fa7c4)
+    for (let i = -2; i <= 2; i++) {
+      s.flat(i * 2, 0, 0.12, 16.3, 0.126, 0x236685)
+      for (const z of [-8, 8]) s.flat(i * 2, z, 0.96, 0.14, 0.13, 0x236685)
+    }
+    for (let i = -1; i <= 2; i++) s.flat(i * 2 - 1, 0, 0.08, 18.4, 0.139, 0xf4edc9)
+    for (let j = 0; j < 3; j++) s.box(6.2 + j * 0.58, 0, 0.57, 16, 0, 0.3 * (j + 1), red, cream)
+  }
+}
+
+// Rotate an offset back into the site's local frame. The entrance lanes and
+// side openings remain traversable. Court glazing and pool water are solid.
+function campusBarrier(x, z, r) {
+  if (x < -670 || x > 2170 || z < -1735 || z > 1170) return false
+  function frame(cx, cz, yaw) {
+    const a = x - cx,
+      b = z - cz
+    return [a * cos(yaw) - b * sin(yaw), a * sin(yaw) + b * cos(yaw)]
+  }
+  if (x > 2119 && z < -242 && z > -285) {
+    for (const [cx, cz] of padelCenters) {
+      const [u, v] = frame(cx, cz, 0.127),
+        a = Math.abs(u),
+        b = Math.abs(v)
+      if (
+        a < 5.13 + r &&
+        b < 10.13 + r &&
+        (b > 9.92 - r || b < 0.07 + r || (a > 4.91 - r && b > 1.9 - r))
+      )
+        return true
+    }
+  }
+  if (x > 1800 && x < 1840 && z > -90 && z < -51) {
+    const [u, v] = frame(1822.5, -72.4, -1.21)
+    return Math.abs(u) < 1.1 + r && Math.abs(v + 0.6) < 4.5 + r
+  }
+  if (x > 700 && x < 747 && z > 390 && z < 438) {
+    const [u, v] = frame(722, 412, 0.52)
+    return Math.abs(u) < 5.1 + r && Math.abs(v) < 9.2 + r
+  }
+  if (x > 650 && x < 699 && z > 349 && z < 386) {
+    const [u, v] = frame(679, 369.3, -2.737)
+    return (
+      (Math.abs(u) < 8 + r && v > -0.4 - r && v < 2.7 + r) ||
+      (Math.abs(v - 2) < 0.11 + r && Math.abs(u) > 8 - r && Math.abs(u) < 17.7 + r)
+    )
+  }
+  if (x > 291 && x < 354 && z > -1710 && z < -1665) {
+    const [u, v] = frame(317.6, -1699, 0.64)
+    return Math.abs(v - 12) < 0.11 + r && Math.abs(u) < 15 + r && Math.abs(u) > 5 - r
+  }
+  if (x > 1190 && x < 1328 && z > 1090) {
+    const [u, v] = frame(1268.5, 1101.5, -0.476)
+    return Math.abs(v - 39) < 0.11 + r && Math.abs(u) < 21.6 + r && Math.abs(u) > 4.8 - r
+  }
+  if (x < -550 && z > -290 && z < -210) {
+    const [u, v] = frame(-602, -268.1, 0.345)
+    return Math.abs(v - 12.2) < 0.11 + r && Math.abs(u) < 25.1 + r && Math.abs(u) > 6.1 - r
+  }
+  return false
+}
+
+</script>
+    <script>
+// Google Research Open Buildings Temporal v1 (2023) · ODbL 1.0 · MAP-LICENSE.md
+// Generated by tools/city_heights.py, ordered by game block ID.
+const heightCorrections = "BV7BNTMCLAbDYLVCYAUDSARGYAXATAYDWAWBWAVBQAUASDUAYBSAUDRBNHNAKCVAUvBuAsBZAXHyAkIYDUEhSVATOW3BZCYjCUCWMRGS1CTAPESARNNCSATHTGYAYBZAaEaBXAaOk0RMitCUjoCMANAMAMj6FPl1EigoHVAMGNBMAMANCLAMCMALAKDLZMSLALBMBNBLAMAMBNAVNjQNLjJNAVDMItUYCTAWBYLagBNGZGKDTBVAXONFNEQANaMrBZAdZMRPIoGMAUVJCRIWZPfRAWCYJRKOBRCSAOTxAkDRAMBOAUEPDMBhEVFbiCSWwCiRNSTWKBKBlEZhBUBpCUDNCNDKIMOKENLLUPIYDOEXOSDUBPISBSBMBNATBRALBMAUIUINBPBMCLPZFNFKOQVULLQMALLMAMGL2BMKLLL6DKAKBLALBLAKCKBK2QKBLJKDKAMBMDNAWIKALCLEKQNGKHKCMBJHLNLBMIKAKAKDKFLAKFLAKEJSLBLGLGKHLINNXILBNGKAJCJHMFKALALBLLKEKAMAKEMHNDNBMONCLBMBMEMCKALELDKEYLMFLILAMDKLLALBKDVDJDKFMEMGJCKAKCKGNAJLNIKKLCUBICLBKKKEHAMFLALAMBICLDMBKHMDJALCLDKALBJIMCLFKBJMLAKAJBKEJALAKJJALCNGIBKDLALCKUJDKANDKXNAKCKRKFJCLDKGMKNFMBJJNAJDKFJDLCKAKHIAMCMDKNNAMdNANEKCJGLDLANBKNMVINJIIEJCJlBJrBJFJMJyBJQJUQGHUI0BJJPKQKJXPJIBIAICJOJ5BHGPEICJdJFJMJNPFRNRLPNPHRPJOJPPHJXJbJQJUJpBJCJFIbPLJFJCPBJDRHJJJOIRJCPXPHJHJGJiBJKIWIOQTQAJIJBJJQRPfJWJCJIJHQNJUPPJhBJAQGPJJCVBItCIJRCJKJCQOJOPPHpBJTLCLALBLJMBLKMQPCNELDNEMIMEMYMLMBLJOOPONJMBNWLBLAMSNLNCOOLYMALHMTLOOALFNDQIONMGONNBLEPNLFNBMEQXLBOCNALONAMPLKLKLBLDNJLLLONGLELJMGLBLAMALPLALIMkCMGLBLMLPMBLERPMDLKNQPDLDNELCLPNCMHLGLALBQCMOLGQLNANBMENBMSLNLAPFLBPMMCMCRQMCNDMELANKNEMMMGLdPCQBLAMYMDLQQYPELILPMFOGMINPMCLJNPLwBPFMLMWQGLCODMtBLDMKLCNGMEMJMBNBLDOILQRILJMFPDNJMDLDMFNALCNgBLCMHNWLDMHMAOWMVLJQMODLANKMtCOONBMHLFMEODNBOJMrBPGLHNEMENRLLNGLDOKLBLNO5BLYLMOLLBNWNPNCPNNHPEOWLINENBLaLDRDMNLIMCOBLgBOVMgBNBQXLCOAMDLDLCLKLPMULILSOcMDPBLBPFLAMANsBLDLXMEOFNALGRCRDLBOBNNLCMBLUP_BL1BSEOALHLUMDMELeOHMKOAMCLPMENVL0BLELHLyBODOaPCLPX4BLKMRRHNILGLPLILeLALVLOPLMLNGOdMGLQMxBMAQINgBLOLALILNP1BMULiBNkBMJLCQENCL6BOALKPCMJMNLNLALLMYTGOnBM3CNRRwBLKMkBOiDTEMJMsCLOLLLoBL2DM4BLhDLqBNAPZQuHMkBOuBQpGMvSKMNWLDLLMdMGMJLALtCKDLJMBLZKdLMMGKFKXKBMlBLPJMLGMLVDLfdoBKTKPJnBKgBLBMRNMJtBJPKILBKBJNJFNdMGMKMAKTMTLALMMVMaLALOLJMbNEKdKILJKmBNNMIKCNhBLSKBKGKCK7BMZJIMOLAMoBKWLELVLIKHMILJIBMJMXLVLBL9DJaQ3FQ3OJdJkDPqHPZRgFP1CIRJwBRdPwBJkBJoBJoCQYPlBJxFJsCPyBPiEPGPKMXLNLXMhCO2BLnBNIMIQRLBLYLCLSLFLAMEMYPHMEN9BLEMAMmBMWPOOjCRBLIMYMrCOEO9CL-BQ6CPbMbMPLNLKLYMZNsCMeOJNrBMTLgBLKOpBNeMENNMWQwCLEPhCNyBOQMgBMMLUMdQZL0CLCNZNtBSqDL8CM1CMVLkBMFMlBNAMyBLdLBNuBLaLMN4BLbLKP3BLpBM8BLWNFMGMKPGMiBMJLGMlBORNGLGL9BNuBL-BLGNOLKODNwBM7DMiBMSNSL4CPFNkCP1CMRL2BL3CNFLlBMxDLJLEO-ENYMwBLSMjGMPLDMgBNeRGL0CLaMCM1BLgBMOMgCOXOgCNqFLOLVMjBL3BLHLiCNNNXLLLuBMIMRMZNwCNnBRwEMCNmBLqCL-BO2BLhELPLRLEN-CMnBLaMjBMaNAO0DLAQ8BMBOzCNWLOR7BL4BM5BMuCMWLUMENnBSULGNGMDSkBLYLyCL1BMIMhBMeLBMPMDObOnBLBM7BLaMNM9EM9BLsFNOLAMsCMiCLLMBLrCLeLVLAN_BLhCLCNgCRwBQ5BL0BLZMpHMIM4CLjELhBM2BMAMjBLRMPPTL_LN4CLhFMzBMWLDLkCNoGMeLJLrCMUL-DLaLXLYNpBN9BL7DMwCLlFLmBMlCMxGMiBMJO5DLyCLmCLwBLmBLoFLAL9BLoJL6CPxGPaMbNnCLoCM1IMCMYL6CLQOjBNnBLmGM3BLoKLSTmDPvNLsEL6SMgNN2JQukCUFQPRDRBNHOCWkBPHQDXDTBMJMDLAMBQDPAQDLCLAMBLBNANNNARDRAMDLGLGOCMJQDVIKCRBMDYALBOBQILCLIQIWBNBSBOBKDQLLAOAMBRBMCPDODMBSDRAPASCJBMDOCLCNALELBQOMFMAPALFOALFLBNAMAMBNROESDMDLANAQALJPHRENCLCMENBLGPBMBOBLDRASCOIMBOHOEPBNLODLAOALARNSAQIPHUANIMEMAMEOBQANCODLALANANBMCLARBLEMANDNALDNATAMLLJLCMIOJPANDQDOASCMFSDLIOALALCQBMBOAMCMCMBPKNALCRJLDMELLLALFMALCJBJCOEPFMAPBMEOBTDPLNHQBMOLCOALBPJMANBLELAMENALAXGLEMLWKNBLALAMAREMMLCNBLALCMFXBSCOAPEPCTCLALBSFOCQJMBNDMAPHNHQALJLALDMGPCMAOFMDMCLBLAPDMBMGLBKHLKLCMBLCMBQANGLCPCRALITCLFNGMAQBQCOCMAMEQBLELAMBLELDLAMDLHMBPCNAMAOALBQDMEMARDQBNELASFNCMMUDPELDMPOINAMALKOFMALANPNALKOCMCLBMALJPGMBLAMANAMCLANELALALBMAOINFNALCMCMMLBOBOJMHNALALCLAMBOANDMDPBLBMENATEMAMJMCLHLAPCLENCMJMCNEMJOFLHNAMANALFKCLAMOLHMEMDLCLDNBLAKBLBNBMBMAMUJBNANDNFMDLGLALDRLOHLKMALBNBMALEMENDNHLEPALKLDNCLCOAMAMALEQGLBMARBLILBMFMBQCLDLCLBPDLGNCPBNAZALBLDLCOCNCLENDLBLCMANCOGQBRBMDLBSANALEKAMAOALGQKMENFLCNBMQMBMENHNELELLMAMFNHMCMCMCKMMCNGKELJMGLAQDNFMHLDPBMLMBLCMBMIMBMELALBNDMILKLGLAMDLBLHTDRBMBUDLEMAMBNJNBNCLCMALANALANCMHUDLCLAMCNELDOFPBLBMBYAPNMAOARCKGNILAMASGJFLCMCLCMBLCOEJDLALFMCLBOSJGOCNBJAMBMCOFLEMHMFNDMEMBLEQIPANPLJLGLFMDNKMKMYONPANBLELOKOLEMEMGNEMBMALGMHLJLHLAWCLBMANJNFLNLILHLDMSPCMDLALHLAOEMCMHMGPBLDNANDOLNBLOMFLBODPDPANMLANBJFMFMBLDLDUILDPDMAQDNLMAPANEOQOQLGMBMDLGLEQBMBOCMBNKRBMJMBLELALEOMMGNGPANBMCLDMCLDLBJCPFUCOANBLBOALBLAMBKAKHLAQGLILALKLCLFJVOGMBMENMLKLEMENGMGLANANJMBMFLANFPJMDNWOCMALDLOPNLEMEMCODPLMBMLMALLMGMGODLANLNDMEMAMDMJPDNKLBLEPAODQALANBNELaNHLFLDRFPSMJMGLHMCLALAKHNDNBLBOANBPALJNARHSEMBPAMFNBMAMBMBMGUANJNALJLBLAMILJNLMBLANELDMBMCMGLALFOALDLDLHLCLLLHMJNDMAMCLELIQDMEQELALIMANAMBMBQFJDLEMCLALAMAMgBMBLGNAMAMIMEOFLIKFLALRLIQBLBMIRERDNFMFMIMIMNLCMFLAJHLFMCMLLAOBLNLBPEMIMGMBLMLGLAMCNRNLLDNDNDMDMFMCOCMELGMBPBLCKCMDMEMWMALDLSLGMMLNLALFNKMDLCLCPCMANDMCLCPBJBMBMFLBLELALFNCRALBNGLDMDMALBLCLBNNMBLHOEMBOBPDMQMBOALBLANDLFLDMANANCOAQQLDLCLAMFNBLCMBJDLARDLCNFMFNHLEMIMISKLANFLcRONAPCMKMBOJLGNEOCOILBMARBNLNAMCMALEMJMALCOHKCLALNOCOGLGMAODLHPDLINCNCMCPBOAPDLCNSMDLALHLEQHNCMLSILIPLOAMaMOLMMFTCLALCPALENILKLBNANANDMELJNPMOLLMASBLCNDLMNMNLLYLOMFMGLILHMLLELEOJMDLAPJMDIFPDLANEOCLONDMAMMNAaIJAPDQCNENPLTLCMEPdQEJDOWPDMUKELDMCLEOUMBLANDMBMJ2ALJLUMANBMGPALJLAMUMJLJPGMKLMMDQUMGRHMAQAKDNFJBMDQALCLCMQLDLALILELHRBMjBQCOHLIOJOBLDLCLMQAMENIOJMBPKQDMALKPALFLBOBPLNaLELVOLPFSFOAMEODMXLBLGJALELCLFOCMGLROGNALDLAQGLBMALBPALGQCLIMBQGMGLBcEMXMRLJMFMNLDNSOcMEOFNTNGOKMGMCMILALEOGOfMBLGLCQALBNSMKMGNBNGLELAMFOPOEMDLANCMALnBQAMCMAMFLGMBQKSVMATaMKNCQBPALAMLLBMCMEMEPJNFMBLEMPODLFMGKALLLDLILJMFMFLrBMDLFLEMBOANHMBQWLXPJNILDPCMEMALPMELBMPQDOPMHOCNEMBLQMENYMFQJNALROBMELJOFODMCNBLEMANPNGONLJQGMZMLLDNCLdNBTOMBLALGLASMNDPBOBLQMNLTMALANSMQOEJBMINGNFQJMGNALEONLSPCMKLBLFQBLmBLJLRNALFLKMELGLyBLJLCNBLHLJLSLBLENDLFMINTNKMIMAMALCMKLELXQDLHLDNHLCLARKLTMMXEMBMHLANCPGMBLENCNEPILLLELILELLNBOANELZMZNPLCMCLDMRNFMDMRLCMGLCQCMKPYNGLLLEM0BMLLVLQLHOJMPLHNkBNBMqBMANPMFLALeMHLbNmBNHMGMALiBMBNVLHMRMAMERMLCMKMHLANVMOPcNRLNREMMLoBNGMOMGPSLpBMILIMDWHLGLCOOLEONOJMAMBLlBLIJAMMNALILKMOOJNAOlBPCLZLwBNJLMOCLLOFMANGN1BLFRLLCNIMALOP3BOBMEQXNEMAPcLELZMCLALLPKLAMARALkBLOMGLALENPOeWCOMPOPFLNMCMkBN8BOKMMNIOJLXLFKCMaRnBLNLJOMLSOFMbLIMLLHNFLALLYFVHMHLIMBLVLONKPDLaMEMCLkBLGNGMFMBNDPCMYMiBNgBOBNHOjBLXLGLCLBMCLDMJMLOOLoBNJMIOILDNaJiBOjCMPLDLGMFNGPlCLBOIMELBLgBPQOQMlCMoBLaMZOELVLHMaLFLvBLANrBPCRAWBPEOEMBLKLIMAMAMAMBMBMQMAUOMFMEUAOQOGPVMbMPLuBNHMtBM0CLaMtELrBQyBN"
+
+</script>
+    <script>
+// Decode once after all authoring layers. Each entry contains a zero-based
+// gap from the preceding index and a height in half metres. Positions and
+// collision polygons never change. See tools/city_heights.py for eligibility.
+function applyHeightCorrections(data, blocks) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+  let offset = 0,
+    index = -1,
+    count = 0
+  while (offset < data.length) {
+    let gap = 0,
+      scale = 1,
+      digit
+    do {
+      digit = alphabet.indexOf(data[offset++])
+      if (digit < 0 || scale > blocks.length) throw Error('Invalid building index')
+      gap += (digit & 31) * scale
+      scale *= 32
+    } while (digit >= 32)
+    index += gap + 1
+    const height = alphabet.indexOf(data[offset++]) / 2
+    if (!blocks[index] || height < 3 || height > 31) throw Error('Invalid building height')
+    blocks[index][0] = height
+    count++
+  }
+  return count
+}
+const adjustedHeightCount = applyHeightCorrections(heightCorrections, city.blocks)
 
 </script>
     <script>
@@ -32535,6 +33525,8 @@ function inspectMap(u, v) {
     cell(x, z)[1].find((b) => touches(x, z, b.b) && inside(x, z, b[2]))
   if (b) {
     const site = districtModels.get(b)
+    const campus = campusDestinations.get(b)
+    if (campus) return markPoint(campus)
     if (site?.name) return markPoint(districtPoint(b, site), -2, false)
     const named = landmarks.find(([, px, pz]) => touches(px, pz, b.b) && inside(px, pz, b[2]))
     if (named) return markPoint(named)
@@ -32556,6 +33548,22 @@ function foldName(s) {
 function findPlaces(query) {
   const aliases = {
     ucab: 'ucab guayana',
+    ibero: 'colegio iberoamericano',
+    'ibero americano': 'colegio iberoamericano',
+    'entrada ucab': 'entrada de la ucab guayana',
+    'modulos ucab': 'modulos de la ucab',
+    'ucab padel': 'padel ucab',
+    'colegio ibero americano': 'colegio iberoamericano',
+    'los proseres': 'colegio los proceres',
+    'torres loefling': 'residencias loefling plaza',
+    'loefling plaza': 'residencias loefling plaza',
+    'loflin towers': 'residencias loefling plaza',
+    'colegio gonzalo mendez': 'gonzalo mendez ii',
+    'torre loefling': 'residencias loefling plaza',
+    'torres loflin': 'residencias loefling plaza',
+    'torre loflin': 'residencias loefling plaza',
+    loflin: 'residencias loefling plaza',
+    'gonzalo mendez': 'gonzalo mendez ii',
     loyola: 'colegio loyola gumilla',
     'plaza de los tubos': 'monumento de las grapas',
     'plaza benvenuto barsanti': 'monumento de las grapas',
