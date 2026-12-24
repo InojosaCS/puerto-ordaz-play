@@ -2342,7 +2342,10 @@ function districtFinish(shader) {
       '#include <color_fragment>',
       `
  #include <color_fragment>
- vec2 avScale=fwidth(facadeUV);
+ // A frame may cover only part of a pixel. Keep its coverage through
+ // lighting so the glass reflection doesn't paint over the metal.
+ float frameCoverage=0.;
+ vec2 avScale=max(fwidth(facadeUV),vec2(.0001));
  if(facadeUV.x< -1.0){
    vec2 st=vec2(-facadeUV.x,facadeUV.y);
    float surface=floor(st.x/256.);
@@ -2351,7 +2354,23 @@ function districtFinish(shader) {
    vec2 q=abs(p-.5);
    float detail=1.-smoothstep(.04,.42,max(avScale.x,avScale.y));
    vec3 paint=diffuseColor.rgb;
-   if(surface==7.){
+   if(surface==10.){
+     // Brushed aluminium. The uplight is applied after diffuse lighting.
+     paint*=.76+.21*sin(p.x*3.14159)-.095*detail*step(.97,fract(st.y*9.));
+   }else if(surface==9.){
+     #ifdef STREET_FINISH
+     // Runoff from a roof or sill. A full panel is one unit high, and
+     // the horizontal repeat is set in metres by the frontage builder.
+     vec2 wall=vec2(st.x-2304.,st.y);
+     float stain=texture2D(patina,wall*vec2(.103,.39)).r;
+     float wash=texture2D(patina,wall*vec2(.037,.19)).r;
+     float drip=smoothstep(.47,.63,stain*.65+wash*.35);
+     float wet=smoothstep(.64,.985,wall.y+drip*.26);
+     float joint=1.-smoothstep(.0,.018+avScale.x, min(p.x,1.-p.x));
+     paint*=1.-.17*joint*detail;
+     paint=mix(paint,paint*vec3(.14,.16,.12),wet*(.19+.72*drip));
+     #endif
+   }else if(surface==7.){
      // Individually framed clear blue curtain wall units.
      paint*=.78+.11*fract(st.x*.57)+.09*p.y;
      paint*=mix(vec3(1.),vec3(.76,.88,1.),.45+.45*p.x);
@@ -2362,7 +2381,8 @@ function districtFinish(shader) {
      paint*=1.-detail*(.24*fold+.18*join);
      if(surface>5.5)paint*=mix(.74,1.1,fract(floor(st.y)*.731));
    }else{
-     float rand=fract(dot(floor(st),vec2(.3751,.6237)));
+     vec2 cell=floor(st);
+     float rand=fract(dot(cell,vec2(.3751,.6237))+.0713*cell.x*cell.y);
      bool glass=surface==3.;
      bool metal=surface==4.;
      bool brick=surface==2.;
@@ -2387,11 +2407,20 @@ function districtFinish(shader) {
        if(!glass && off>.75 && p.x>.5)pane*=.49;
        if(!glass && off<.24 && p.x<.46)pane=mix(pane,vec3(.41,.41,.39),.36);
        if(!glass && max(q.x*1.08,q.y*1.28)>.301)pane*=.49;
-       if(glass && p.y>.88)pane*=.68;
-       float mullion=glass?.485:.302;
-       if(q.x>mullion || q.y>(glass?.47:.235) || q.x<.012)pane=vec3(.31,.32,.30);
-       if(!glass && p.y>.7)pane*=.54;
+       // Integrate three thin bars across the pixel footprint. A single
+       // threshold loses subpixel bars on every other scanline in perspective.
+       vec3 gap=vec3(.5-q,q.x);
+       vec3 halfWidth=glass?vec3(.011,.014,.007):vec3(.014,.016,.011);
+       if(!glass)gap.xy=abs(vec2(.316,.251)-q);
+       vec3 span=avScale.xyx;
+       vec3 cover=clamp((halfWidth-gap)/span+.5,0.,1.)-
+                  clamp((-halfWidth-gap)/span+.5,0.,1.);
+       frameCoverage=max(cover.x,max(cover.y,cover.z))*detail;
+       vec3 trim=glass?mix(paint,vec3(.29,.31,.32),.39):vec3(.27,.25,.22);
+       float reveal=glass?smoothstep(.71,1.,p.y):smoothstep(.61,.76,p.y);
+       pane*=1.-.45*reveal;
        paint=mix(glass?paint:paint*.66,pane,detail);
+       paint=mix(paint,trim,frameCoverage);
      }else if(!metal){
        paint*=.76+.24*shade;
        if(p.y<.03)paint*=1.15;
@@ -16305,6 +16334,59 @@ function addStreetDetails(solid, lanes, ox, oz, roads) {
   }
 }
 
+// Bake a periodic density field once, shared by the sky and glazed façades.
+// The mip chain limits shimmer at the horizon. A full chain occupies 85 KiB.
+function cloudDensity(T) {
+  const size = 256
+  const field = new Float32Array(size * size)
+  let state = 17104
+  for (let n = 4, amplitude = 0.52; n <= 128; n *= 2, amplitude *= 0.64) {
+    const lattice = new Float32Array(n * n)
+    for (let i = 0; i < lattice.length; i++) {
+      state = (Math.imul(1664525, state) + 1013904223) >>> 0
+      lattice[i] = (state / 4294967296 - 0.5) * amplitude
+    }
+    const smooth = (r) => r * r * (3 - 2 * r)
+    for (let y = 0; y < size; y++) {
+      const v = (y * n) / size,
+        row = Math.floor(v),
+        a = row * n,
+        b = ((row + 1) % n) * n
+      const fy = smooth(v - row)
+      for (let x = 0; x < size; x++) {
+        const u = (x * n) / size,
+          l = Math.floor(u),
+          r = (l + 1) % n
+        const fx = smooth(u - l)
+        const low = lattice[a + l] * (1 - fx) + lattice[a + r] * fx
+        const high = lattice[b + l] * (1 - fx) + lattice[b + r] * fx
+        field[y * size + x] += low * (1 - fy) + high * fy
+      }
+    }
+  }
+  const data = Uint8Array.from(field, (v) => Math.max(0, Math.min(255, 128 + v * 255)))
+  const texture = new T.DataTexture(data, size, size, T.RedFormat)
+  texture.wrapS = texture.wrapT = T.RepeatWrapping
+  texture.magFilter = T.LinearFilter
+  texture.minFilter = T.LinearMipmapLinearFilter
+  texture.generateMipmaps = texture.needsUpdate = true
+  return texture
+}
+
+function skyLighting(shader, density) {
+  shader.uniforms.density = { value: density }
+  shader.fragmentShader =
+    `
+    uniform sampler2D density;
+    float cloudCover(vec3 ray) {
+      vec2 uv=ray.xz*.162/max(.12,ray.y+.105);
+      float field=texture2D(density,uv).r;
+      field+=.35*(texture2D(density,uv*3.43+.31).r-.5);
+      return smoothstep(.508,.661,field)*smoothstep(.01,.18,ray.y);
+    }
+  ` + shader.fragmentShader
+}
+
 </script>
     <script>
 // Loyola Gumilla. Use interior sample points so the footprint selection
@@ -23085,7 +23167,7 @@ function drawProfile(
       glass(0x98805c, 5)
       edges(0.36, cream, 0.48)
       podium(dark, 0xaaa694, 4)
-      if (w > 12) {
+      if (w > 12 && w < 36) {
         mesh.tri(at(w * 0.28, t, 0.67), at(w * 0.65, t, 0.67), at(w * 0.47, 6, 0.67), ivory)
         for (let i = 0; i < 4; i++)
           panel(0.46 * w, 0.48 * w, t - 1.4 - i * 1.1, t - 0.9 - i * 1.1, dark, 0.69)
@@ -23184,6 +23266,21 @@ function buildFrontages({ site }) {
       box(x - 0.1, z + 0.325, 0.74, 0.046, y + 0.098 + j * 0.1, y + 0.137 + j * 0.1, c)
     box(x + 0.36, z + 0.06, 0.061, 0.06, y - 0.45, y, 0x656461)
   }
+  // Slot 9 retains the actual height of each parapet for vertical rain trails.
+  function weathered(d, x, z, w, b, t, c, bays) {
+    uvQuad(
+      d,
+      [x - w / 2, b, z],
+      [x + w / 2, b, z],
+      [x + w / 2, t, z],
+      [x - w / 2, t, z],
+      c,
+      -2304.01,
+      0.002,
+      -bays + 0.02,
+      0.996
+    )
+  }
   function lintel(box, x, z, w, y, tint) {
     box(x, z, w, 0.39, y, y + 0.19, tint)
     box(x, z - 0.08, w, 0.23, y - 0.079, y, 0x544e4c)
@@ -23227,7 +23324,69 @@ function buildFrontages({ site }) {
     }
   }
   {
-    const { box, scrub, flat, bar } = site(45, 178, 289, 1.05)
+    const { box, scrub, flat, bar, d, face } = site(45, 178, 289, 1.05)
+    // Naraya's low walls wrap the chamfer before the two uphill façades.
+    for (const [x, z, tx, tz] of [
+      [-0.87, 0.73, -0.754, -0.657],
+      [3.56, 0.68, 0.655, -0.756],
+    ]) {
+      const side = Math.sign(tx)
+      const edge = (u, h, v) => [x + tx * u - side * tz * v, h, z + tz * u + side * tx * v]
+      const run = 28
+      const span = (b, t, depth, c) =>
+        d.quad(edge(0, b, depth), edge(run, b, depth), edge(run, t, depth), edge(0, t, depth), c)
+      span(3.15, 9.4, 0.13, 0x27282b)
+      for (const [bottom, top] of [
+        [3.15, 4.33],
+        [5.78, 6.86],
+        [7.95, 9.39],
+      ]) {
+        span(bottom, top, 0.48, 0xafada4)
+        d.quad(
+          edge(0, bottom, 0.48),
+          edge(run, bottom, 0.48),
+          edge(run, bottom, -4),
+          edge(0, bottom, -4),
+          0x76716b
+        )
+        d.quad(
+          edge(0, top, 0.48),
+          edge(run, top, 0.48),
+          edge(run, top, -4),
+          edge(0, top, -4),
+          0xb4afa7
+        )
+        for (const u of [0, run])
+          d.quad(
+            edge(u, bottom, 0.48),
+            edge(u, top, 0.48),
+            edge(u, top, -4),
+            edge(u, bottom, -4),
+            0xa39e95
+          )
+      }
+      for (const y of [6.9, 7.15, 9.42]) bar(edge(0, y, 0.53), edge(run, y, 0.53), 0.044, 0x676460)
+      for (let i = 0; i <= 6; i++) {
+        const u = (i * run) / 6
+        bar(edge(u, 0.03, 0.56), edge(u, 9.39, 0.56), 0.126, 0xb7b4ab)
+        for (let j = 1; j < 4 && i < 6; j++) {
+          const q = u + (j * run) / 24
+          bar(edge(q, 4.34, 0.18), edge(q, 5.78, 0.18), 0.035, 0x5c5d5c)
+        }
+      }
+    }
+    box(1.32, 0.52, 5.02, 1.23, 3.15, 9.39, 0xb2b0a5)
+    for (const [b, t] of [
+      [4.33, 5.78],
+      [6.86, 7.95],
+    ])
+      face(1.32, 1.16, 4.84, b, t, 0x242c32)
+    for (const x of [-1.17, 3.81]) box(x, 0.96, 0.39, 0.83, 0.08, 9.39, 0xbab7aa)
+    for (const x of [-9.55, 12.44]) {
+      d.pole(x, 0.08, 3.93, 0.081, 7.25, 0xcca654)
+      box(x, 3.94, 0.83, 0.17, 4.24, 7.27, 0x9f3634)
+      for (let j = 0; j < 5; j++) face(x, 4.04, 0.52, 4.94 + j * 0.32, 5.02 + j * 0.32, 0xe7d7c8)
+    }
     flat(-4.3, 2.83, 23, 5.05, 0.097, 0x988e80)
     for (let j = 0; j < 8; j++) {
       const x = 4.7 - j * 2.44
@@ -23238,7 +23397,7 @@ function buildFrontages({ site }) {
       box(x, 4.2, 0.21, 0.24, 0, 1.2, 0xcc8732)
       box(x, 4.2, 0.22, 0.25, 0.83, 1.01, 0xdad1bf)
     }
-    for (const y of [2.8, 3.12]) bar([-11, y, 1.47], [2, y, 1.47], 0.061, 0x645f58)
+    for (const x of [-11, -6, -1]) box(x, 2.71, 4.88, 0.43, 0.05, 0.56, 0x9d907b)
   }
   // Babilonia's external gallery runs across the glass podium.
   {
@@ -23561,22 +23720,61 @@ function buildFrontages({ site }) {
     d.pole(x, y + h - 0.1, z, 0.053, 2.1, ink)
   }
   {
-    const { box, windows, tree } = site(83, -324, 264, -2.799)
-    // Colón's dark shopfront and silver piers turn the corner below the tower.
-    box(0, 2, 32, 6, 0, 6.95, 0x424b56)
-    windows(0, 5.13, 31, 0.31, 6.62, 0x23445a, 18, 3)
-    for (const x of [-13, -4, 4, 13]) box(x, 5.1, 1.16, 0.73, 0, 7, 0xc9c3b0)
-    box(0, 5.26, 10, 3.7, 3.47, 3.75, 0xaab4b8)
-    box(-2.5, -8, 19, 6, 6.21, 38, 0x26546e)
-    windows(-2.5, -4.86, 18.96, 6.92, 37, 0x24638b, 10, 10)
-    for (const x of [-12, 7]) box(x, -5.48, 2.27, 2.57, 6.2, 38.79, 0xbab6ab)
-    box(-2.5, -5.44, 21.26, 2.49, 36.96, 38.79, 0xa8b1b7)
-    for (let k = 0; k < 10; k++) {
-      const h = 7.34 + k * 2.98
-      lintel(box, -2.5, -4.78, 18.91, h, 0x41627b)
-      if (k % 3) condenser(box, 8.44, h, -4.01)
+    const { d, box, face, windows, bar, tree } = site(83, -324, 264, -2.799)
+    // The retail plinth projects past the upper floors. Split the dark return
+    // at the entrance and span the glass doors with a stepped slab.
+    box(0, 1, 37, 4, 0, 6.95, 0x192c36)
+    windows(0, 3.12, 36.9, 0.19, 6.79, 0x182f43, 24, 3)
+    for (const x of [-17, -8, 1, 9, 17]) box(x, 3.14, 0.39, 0.41, 0, 6.95, 0x848b88)
+    box(4, 4.14, 11, 2.62, 5.72, 7.33, 0xbab7ac)
+    face(4, 5.47, 10.93, 5.64, 5.84, 0x333531)
+    for (const x of [-1.3, 9.3]) box(x, 5.18, 0.51, 0.49, 0, 5.76, 0xb3b5b3)
+    for (const x of [0.1, 2, 3.9, 5.8, 7.7]) {
+      box(x, 3.47, 0.12, 0.41, 0, 3.87, 0xb8bfc0)
+      bar([x + 0.6, 1.05, 3.21], [x + 0.6, 1.67, 3.21], 0.04, 0xd1cebf)
     }
-    for (let i = -4; i <= 4; i++) box(i * 3.58, 5.32, 0.09, 0.17, 0.22, 6.85, 0xaab3b2)
+    lintel(box, 4, 3.49, 10.3, 3.83, 0xd6d3c8)
+    // Continuous blue arc between the two concrete blades. Only the
+    // bearings change across the bays, so reflections turn with the wall.
+    const arc = (i, y) => {
+      const a = (i / 12 - 0.5) * 1.81
+      return [4.1 + 12.4 * sin(a), y, -12.84 + 12.4 * cos(a)]
+    }
+    for (let i = 0; i < 12; i++) {
+      uvQuad(
+        d,
+        arc(i, 7),
+        arc(i + 1, 7),
+        arc(i + 1, 36.41),
+        arc(i, 36.41),
+        i === 7 ? 0x123046 : 0x12618b,
+        -768.01,
+        0.01,
+        -0.98,
+        10.98
+      )
+      d.quad(arc(i, 36.41), arc(i + 1, 36.41), arc(i + 1, 38.95), arc(i, 38.95), 0xc2bfaf)
+      d.tri(arc(i, 38.95), arc(i + 1, 38.95), [4.1, 38.95, -12.84], 0xbeb9ae)
+      if (i > 0 && i < 12) bar(arc(i, 7), arc(i, 36.41), 0.042, 0x385465)
+    }
+    box(-5.9, -4.63, 3.28, 3.96, 7, 38.14, 0xbfbcb1)
+    box(14.26, -3.93, 2.29, 4.37, 7, 37, 0xbdb9ad)
+    box(-10, -6.83, 6.64, 5.57, 7, 38.84, 0x234f67)
+    windows(-10, -3.99, 6.56, 7, 38.72, 0x155782, 5, 11)
+    face(-11.71, -3.92, 0.93, 7, 34.11, 0x18354c)
+    box(-13.47, -4.69, 1.17, 1.73, 7, 35.25, 0xc3bdae)
+    // Paired circular openings in the raised parapet.
+    for (const i of [2, 3, 9, 10]) {
+      const [x, y, z] = arc(i, 37.64),
+        a = (i / 12 - 0.5) * 1.81
+      const edge = (j) => [
+        x + 0.56 * cos((j * TAU) / 14) * cos(a),
+        y + 0.56 * sin((j * TAU) / 14),
+        z + 0.045 - 0.56 * cos((j * TAU) / 14) * sin(a),
+      ]
+      for (let j = 0; j < 14; j++) d.tri([x, y, z + 0.045], edge(j), edge(j + 1), 0x235675)
+    }
+    windows(4.1, -0.34, 8.01, 37.09, 38.02, 0x334c5c, 9, 1)
     tree(-18, 6, 8)
     tree(17, 5, 6)
   }
@@ -23699,13 +23897,35 @@ function buildFrontages({ site }) {
     tree(17, 7, 11)
   }
   {
-    const { box, face, label, windows, flat, scrub, tree } = site(114, -5073, 2151.35, 0.354, 86)
+    const { d, box, face, label, windows, flat, scrub, tree } = site(114, -5073, 2151.35, 0.354, 86)
+    // Two shallow folded wings frame the deeper central portal.
     for (let j = -1; j <= 1; j++) {
-      const x = j * 14
-      box(x, 1.76, 14, 3.4, 0, 37, 0x8d959d)
-      windows(x, 3.52, 10.72, 2, 34.14, 0x12323c, 9, 12)
-      for (const s of [-1, 1]) box(x + 5.7 * s, 3.5, 0.97, 2.75, 0, 36.3, 0xb1bcbe)
-      face(x, 4.91, 14, 33.71, 37.1, 0x8c9397)
+      const x = j * 14,
+        z = j ? 3.35 : 5.1,
+        top = j ? 35 : 37.1
+      box(x, z / 2, 14, z, 0, top, 0x899297)
+      windows(x, z + 0.067, 10.72, 0.72, top - 3.08, 0x0b3136, 6, 10)
+      for (const s of [-1, 1]) {
+        const u = x + s * 5.72
+        box(u, z, 2.45, 3.51, 0, top, 0x829397)
+        uvQuad(
+          d,
+          [u - 1.23, 0.12, z + 1.78],
+          [u + 1.23, 0.12, z + 1.78],
+          [u + 1.23, top, z + 1.78],
+          [u - 1.23, top, z + 1.78],
+          j ? 0x8b9597 : 0xb0bbbe,
+          -2560.01,
+          0,
+          -0.98,
+          1
+        )
+        box(u, z + 2.11, 0.56, 0.51, 0.08, 0.32, 0x5399b3)
+        if (j === 0) box(u + s * 1.15, z + 0.18, 0.18, 3.4, 0.15, top, 0x535f63)
+      }
+      face(x, z + 1.796, 14, top - 3.27, top, 0x939b9f)
+      box(x, z + 0.24, 14, 3.19, top - 0.17, top + 0.08, 0xbccbcf)
+      for (let i = -4; i <= 4; i++) face(x + i * 1.55, z + 1.808, 0.03, top - 3.24, top, 0x606c73)
     }
     flat(0, 8, 46, 12, 0.09, 0x6e6b63)
     for (let i = -4; i <= 4; i++) {
@@ -23718,9 +23938,7 @@ function buildFrontages({ site }) {
         if (i % 2) tree(x, 7.55, 5.58, true)
       }
     }
-    for (const x of [-19.66, -8.29, -5.69, 5.69, 8.29, 19.66])
-      box(x, 4.96, 0.23, 0.36, 3.1, 36.71, 0xd4e8e9)
-    label('ROSA  ✽  BELA', 0, 35.4, 4.95, 12, 1.91, null, '#e8f3ed')
+    label('ROSA  ✽  BELA', 0, 35.4, 6.95, 12, 1.91, null, '#e8f3ed')
   }
 
   {
@@ -23731,12 +23949,17 @@ function buildFrontages({ site }) {
       const y = 4.51 + i * 2.44,
         z = 3.86 + i * 0.46
       const q = (x, v, r) => [x, v, r]
-      d.quad(
+      uvQuad(
+        d,
         q(-16.3, y, z),
         q(-4.7, y, z),
         q(-4.7, y + 2.44, z + 0.46),
         q(-16.3, y + 2.44, z + 0.46),
-        i % 2 ? 0x836c4c : 0x8e7453
+        i % 2 ? 0x896645 : 0x9d7d52,
+        -768.01,
+        0.01,
+        -5.98,
+        1.98
       )
       for (const x of [-16.3, -4.7])
         d.quad(q(x, y, 3.42), q(x, y, z), q(x, y + 2.44, z + 0.46), q(x, y + 2.44, 3.42), 0x67573d)
@@ -23744,17 +23967,40 @@ function buildFrontages({ site }) {
         bar([-16.3 + j * 1.91, y, z + 0.02], [-16.3 + j * 1.91, y + 2.44, z + 0.48], 0.027, 0xbdb098)
       bar([-16.3, y, z + 0.024], [-4.7, y, z + 0.024], 0.033, 0x4e453d)
     }
-    for (let i = 0; i < 4; i++) {
-      const h = 6.94 + i * 2.68
-      // External stairs on the end of the bronze wing.
-      const x = i % 2 ? 13 : 17
-      const end = i % 2 ? 17 : 13
-      box(x, 3.94, 2.27, 3.6, h, h + 0.28, 0x777162)
-      for (const u of [0, 1])
-        bar([x, h + 0.21 + u, 5.43], [end, h + 2.89 + u, 5.43], u ? 0.057 : 0.21, u ? ink : 0x857f6f)
-      for (let j = 0; j < 12; j++)
-        box(x + ((end - x) * j) / 12, 4.16, 0.47, 1.34, h + j * 0.222, h + 0.13 + j * 0.222, 0x746e67)
+    // Landings and stringers tie each flight back to the frame.
+    for (const x of [12.35, 17.65]) box(x, 4.22, 0.33, 0.36, 4.16, 17.89, 0x645e53)
+    for (let i = 0; i <= 4; i++) {
+      const h = 6.94 + i * 2.68,
+        x = i % 2 ? 13 : 17,
+        end = i % 2 ? 17 : 13
+      box(x, 2.89, 2.27, 5.61, h, h + 0.28, 0x777162)
+      for (const y of [h + 0.81, h + 1.22]) bar([x - 1.13, y, 5.61], [x + 1.13, y, 5.61], 0.043, ink)
+      for (const u of [-1, 0, 1]) bar([x + u, h + 0.27, 5.61], [x + u, h + 1.23, 5.61], 0.046, ink)
+      if (i === 4) break
+      for (const z of [3.27, 5.12]) bar([x, h + 0.02, z], [end, h + 2.7, z], 0.169, 0x756f5c)
+      for (const y of [0.72, 1.22]) bar([x, h + y, 5.11], [end, h + 2.68 + y, 5.11], 0.047, ink)
+      for (let j = 0; j < 12; j++) {
+        const u = x + ((end - x) * j) / 12,
+          y = h + (j * 2.68) / 12
+        box(u, 4.18, 0.451, 1.91, y - 0.064, y + 0.216, 0x746e67)
+        if (j % 2 === 0) bar([u, y + 0.14, 5.11], [u, y + 1.24, 5.11], 0.039, ink)
+      }
     }
+    // The light triangle folds back into the bronze skin at its base.
+    d.tri([-4.71, 19.16, 6.67], [1.57, 19.16, 6.67], [-1.52, 4.49, 3.88], 0xd7cec0)
+    for (const x of [-4.7, 1.56]) {
+      d.quad([x, 19.16, 6.64], [x, 19.16, 1.08], [-1.52, 4.49, 1.08], [-1.52, 4.49, 3.87], 0x806348)
+      bar([x, 19.17, 6.67], [-1.52, 4.49, 3.9], 0.05, 0xb29268)
+    }
+    box(7.3, 0.54, 11.48, 1.91, 4.41, 19.11, 0x8d7758)
+    windows(7.3, 1.54, 11.45, 4.41, 19, 0xaf9161, 6, 9)
+    for (const x of [1.72, 8.51, 10.07]) {
+      box(x, 1.89, 1.04, 0.96, 13.82, 13.95, 0x463422)
+      face(x, 1.57, 1.02, 13.97, 14.43, 0x3f3325)
+    }
+    label('C.C.', -1.55, 16.81, 6.43, 1.84, 0.89, null, '#284263')
+    label('D O Ñ A', -1.55, 15.83, 6.21, 3.94, 0.95, null, '#284263')
+    label('DELIA', -1.55, 12.04, 5.38, 0.84, 5.72, null, '#284263', 'bold', false, 'stacked', 0.189)
     flat(-10.5, 4.72, 11.6, 4, 19.15, stone)
     windows(-9.7, 3.52, 13.37, 4.54, 19.16, 0x8b724b, 9, 5)
     box(10, 1.5, 8, 3, 4.47, 17.8, 0x847050)
@@ -23766,12 +24012,19 @@ function buildFrontages({ site }) {
       face(x, 4.01, 5.47, 2.27, 2.72, 0x365181)
       box(x - 2.7, 2, 0.21, 0.35, 0, 4.4, paper)
     }
-    box(0, 3, 34, 2.73, 3.19, 4.39, 0x605f5a)
-    label('C.C.  DOÑA  DELIA', 0, 3.73, 4.43, 12, 1.12, null)
+    box(0, 3, 34, 2.73, 3.19, 4.39, 0x716a56)
+    for (let i = 0; i < 4; i++)
+      bar([-16.99, 4.43 + i * 0.21, 4.36], [16.99, 4.43 + i * 0.21, 4.36], 0.032, 0x352f29)
+    for (let i = -5; i <= 5; i++) d.pole(i * 3.27, 4.39, 4.36, 0.039, 0.76, 0x433931)
+    label('C.C.  DOÑA  DELIA', 2.28, 3.73, 4.43, 12, 1.12, null)
+    for (const x of [-12.37, -9.12, -6]) {
+      face(x, 4.42, 2.88, 3.27, 4.26, 0xcbbfa9)
+      for (const h of [3.69, 3.95]) face(x, 4.45, 2.31, h, h + 0.13, h > 3.79 ? 0x425675 : 0xa26455)
+    }
     for (const x of [7, 12, 17]) {
       box(x, 4.12, 4.97, 2.4, 2.78, 3.11, 0x14548b)
       face(x, 5.37, 4.97, 2.36, 2.97, 0x1e5987)
-      for (let j = 0; j < 6; j++) face(x + j * 0.71 - 1.87, 5.39, 0.24, 2.54, 2.67, 0xbac4cc)
+      face(x, 5.39, 4.91, 2.36, 2.42, 0x7cb4da)
     }
     d.pole(-13.7, 0.01, 7.1, 0.113, 14.87, steel)
     for (const h of [10.61, 12.54]) {
@@ -23809,6 +24062,15 @@ function buildFrontages({ site }) {
       }
     }
     railing(a, 11, 22, 2.43, ink, 2)
+    for (const s of [-1, 1]) {
+      box(12 * s, 11, 19.78, 0.31, 0.05, 0.64, 0x9b8975)
+      box(12 * s, 11, 19.78, 0.39, 0.63, 0.74, 0xc4aa88)
+      for (let k = 1; k < 8; k++) {
+        const x = s * (k * 2.67 + 1.37)
+        bar([x, 0.8, 11], [x, 2.56, 11], 0.074, 0x3c3e39)
+        bar([x, 2.41, 11], [x + s * 1.99, 0.7, 11], 0.032, 0x505149)
+      }
+    }
     box(0, 11, 43, 0.52, 0.08, 0.52, stone)
     flat(0, 6, 46, 15, 0.097, 0xadaba4)
     for (const s of [-1, 1]) bar([0, 5.1, 8.14], [s * 5.24, 4.31, 8.14], 0.13, stone)
@@ -23839,7 +24101,21 @@ function buildFrontages({ site }) {
     label('ALOHA', -6.5, 2.63, 1.37, 6, 0.94, '#294970')
   }
   {
-    const { box, face, windows, tree } = site(144, 1148.55, -1854.65, 2.71)
+    const { box, face, windows, tree, d, bar } = site(144, 1148.55, -1854.65, 2.71)
+    // Amaral has two deep window recesses between massive concrete blades.
+    for (const x of [-5.06, 5.06]) {
+      box(x, 1.67, 7.71, 1.92, 5.13, 15.84, 0x514641)
+      for (let j = 0; j < 3; j++) {
+        const y = 5.31 + j * 3.46
+        windows(x, 2.67, 6.82, y + 0.16, y + 2.76, 0x5e5852, 6, 1)
+        weathered(d, x, 2.83, 7.09, y + 2.74, y + 3.47, 0xb6a694, 7)
+        for (let k = -7; k <= 7; k++) face(x + k * 0.46, 2.89, 0.049, y, y + 1.12, 0xb4a998)
+        face(x, 2.9, 7.11, y + 1.09, y + 1.17, 0x817669)
+      }
+    }
+    box(0, 2.6, 2.55, 1.8, 5.23, 16.27, 0xe1d9c7)
+    box(0, 2.42, 27.15, 1.89, 15.74, 16.38, 0xd7cdbb)
+    for (const x of [-10, 10]) bar([x, 3.8, 2.82], [x, 16.36, 2.82], 0.19, 0x9c9583)
     box(0, -3, 19, 12, 18.85, 19.44, 0x6c4636)
     box(0, -5, 6.88, 6, 19.44, 22.65, 0xc3ac90)
     box(0, -5, 8, 7, 22.62, 22.98, 0x684d3f)
@@ -23849,7 +24125,7 @@ function buildFrontages({ site }) {
     for (const x of [-13, -6, -0.45, 6, 13]) box(x, 1.09, 1.27, 2.13, 5, 16.7, paper)
     box(0, 0.57, 27, 1.85, 15.81, 18.8, 0xddd4c5)
     windows(0, 1.67, 25, 16.52, 18.11, 0x525358, 15, 1)
-    for (const x of [-9, 0, 9]) {
+    for (const x of [-9, 9]) {
       box(x, 2.44, 1.59, 0.49, 5, 15.58, 0x3f3a39)
       for (let h = 6; h <= 14; h += 3.53) {
         lintel(box, x, 2.79, 1.8, h, 0xd2bfae)
@@ -23920,7 +24196,7 @@ function buildFrontages({ site }) {
     tree(9, 8, 11.5)
   }
   {
-    const { box, windows, label } = site(151, 1521.25, -1283.45, -2.328)
+    const { box, windows, label, d } = site(151, 1521.25, -1283.45, -2.328)
     for (let j = -2; j <= 2; j++) {
       box(j * 6, 1.14, 5.95, 2.54, 2.46, 3.52, j === 2 ? 0xb5a14b : 0x842d35)
       for (let i = 0; i < 4; i++)
@@ -23943,6 +24219,14 @@ function buildFrontages({ site }) {
           for (let i = -7; i <= 7; i++)
             box(x + i * 0.28, 2.95, 0.054, 0.065, y + 0.21, y + 1.06, steel)
         }
+      }
+    }
+    weathered(d, 0, 1.5, 30.5, 14.86, 15.82, 0xbfb7ab, 17)
+    for (const x of [-12, 0, 12]) {
+      for (let k = 0; k < 4; k++) {
+        const y = 3.58 + 3.01 * k
+        weathered(d, x, 1.67, 5.18, y, y + 0.61, 0xb49273, 3)
+        if (k % 2 === 0) condenser(box, x - 1.44, y + 0.54, 1.8)
       }
     }
     label('Edificio París', -3, 3, 2.46, 7.25, 0.93, null, '#f0e5bd')
@@ -23978,35 +24262,40 @@ function buildFrontages({ site }) {
   }
 
   {
-    const { box, windows, tree, d } = site(149, 1278.9, -1348.4, -0.705)
-    box(0, 1.14, 6, 2.8, 4.6, 19.9, 0x95583b)
-    // Rain streaks are baked into the same opaque mesh as the parapet.
-    for (let j = 0; j < 63; j++) {
-      const x = 15.2 * cos(j * 7.13)
-      if (Math.abs(x) > 3.5)
-        box(x, 2.08, 0.08, 0.055, 18.97 - 1.43 * Math.abs(sin(j * 5)), 20.18, 0x8c8978)
-    }
+    const { box, windows, face, tree, d, bar } = site(149, 1278.9, -1348.4, -0.705)
+    box(0, 1.14, 6, 2.8, 4.6, 20.46, 0x824831)
+    for (let i = -11; i <= 11; i++)
+      box(0.262 * i, 2.57, 0.098, 0.19, 4.65, 20.48, i % 4 ? 0xd99569 : 0xb7794e)
+    lintel(box, 0, 2.56, 37.8, 4.47, 0x564f43)
     for (const x of [-11.23, -3.15, 3.15, 11.23]) {
-      box(x, 2.38, 0.46, 1.28, 0.11, 21.41, 0x675f53)
-      box(x, 3.04, 0.43, 0.13, 4.01, 21.27, 0x807969)
-      for (let k = 0; k < 4; k++) {
-        const y = 4.73 + k * 3.79
-        box(x - 0.49, 2.31, 0.073, 0.61, y, y + 2.4, steel)
-        if (k % 2) condenser(box, x + 1.01, y + 1.49, 2.26)
-      }
+      box(x, 2.38, 0.46, 1.28, 0.11, 20.94, 0x696444)
+      weathered(d, x, 3.035, 0.45, 4.45, 20.94, 0x888161, 1)
     }
-    lintel(box, 0, 2.56, 36.9, 4.47, 0x837864)
-    for (let i = -9; i <= 9; i++) box(0.31 * i, 2.57, 0.055, 0.15, 4.65, 19.84, 0xce8860)
     for (const s of [-1, 1]) {
-      for (const x of [7.3, 15.2]) {
-        box(x * s, 0.94, 7.69, 2, 4.42, 20.33, 0xb1ae99)
-        for (let j = 0; j < 4; j++)
-          windows(x * s, 1.99, 6.98, 6.22 + j * 3.83, 7.84 + j * 3.83, 0x484049, 4, 1)
-        box(x * s, 1.2, 0.97, 0.97, 0.1, 4.6, stone)
+      for (const x of [7.3 * s, 15.2 * s]) {
+        box(x, 0.94, 7.69, 2, 4.42, 20.63, 0xaba883)
+        for (let j = 0; j < 4; j++) {
+          const y = 6.05 + j * 3.83
+          const tint = j === 2 ? 0xb3a998 : j === 0 && x > 0 ? 0x643742 : 0x302c37
+          weathered(d, x, 1.97, 7.68, y - 1.56, y, 0xbcb998, 4)
+          windows(x, 2, 6.98, y, y + 1.96, tint, j === 2 ? 6 : 2, 1)
+          for (const yy of [y, y + 1.95]) {
+            face(x, 2.06, 7.13, yy, yy + 0.075, 0xc5bfa9)
+            face(x, 2.07, 7.13, yy - 0.04, yy, 0x393633)
+          }
+          for (const u of [-3.52, 0, 3.52]) box(x + u, 2.05, 0.082, 0.109, y, y + 2, 0xcbc8b6)
+          for (const h of [-0.77, -0.61]) box(x, 2.01, 0.11, 0.047, y + h, y + h + 0.092, 0x524e47)
+          if (j === 3) lintel(box, x, 2.23, 7.49, y + 2.01, 0x4a4236)
+        }
+        weathered(d, x, 2, 7.68, 19.62, 20.62, 0x9d997d, 4)
+        box(x, 1.2, 0.97, 0.97, 0.1, 4.6, stone)
+        windows(x, 0.71, 6.59, 0.39, 3.79, 0x242c2e, 3, 1)
       }
     }
-    d.pole(-5, 0, 8, 0.22, 23, steel)
-    tree(-2, 4, 4, true)
+    // The mast and palm sit to the left of the ventilation screen.
+    d.pole(-9.2, 0, 6.3, 0.19, 23, 0x998d75)
+    for (const y of [2.4, 5, 11.5, 17.7]) bar([-9.2, y, 6.3], [-9.2, y + 0.12, 6.3], 0.23, steel)
+    tree(-2.6, 4.82, 4.32, true)
   }
   {
     const { box, d, windows, tree, flat } = site(153, 1680.7, -2461.5, -0.443)
@@ -24026,15 +24315,27 @@ function buildFrontages({ site }) {
         condenser(box, x + (j % 2 ? 0.82 : -0.44), y + 0.36, 2.38)
       }
     }
-    box(-18, 1, 6, 2.42, 0, 20.39, 0xddd7c7)
-    box(10, 2, 14, 4, 3.46, 3.77, 0x2e6046)
-    windows(10, 2.1, 13.5, 0.1, 3.46, 0x344e47, 8, 1)
+    box(-18, 1, 6, 2.42, 0, 20.39, 0xbebbb1)
+    for (let i = 0; i < 22; i++) {
+      const y = 4.23 + i * 0.73
+      weathered(d, -18, 2.23, 5.98, y, y + 0.69, 0xd0cebc, 8)
+    }
+    for (let j = 0; j < 4; j++) {
+      const y = 4.13 + j * 3.78
+      weathered(d, 2.12, 1.99, 34.1, y, y + 1.47, 0xb7a088, 6)
+      windows(2.12, 1.24, 34.1, y + 1.48, y + 3.03, 0x647369, 24, 1)
+      lintel(box, 2.12, 2.16, 34.2, y + 3.08, 0xc3c9bc)
+    }
+    for (let j = 0; j < 7; j++) box(-15 + j * 5.68, 2.12, 0.3, 0.87, 4.29, 20.39, 0xc2b9a4)
+    box(10, 3.49, 14, 2.67, 3.46, 3.77, 0x2e6046)
+    box(10, 4.73, 14, 0.24, 3.09, 3.79, 0x256956)
+    windows(10, 3.32, 13.5, 0.1, 3.46, 0x233830, 8, 1)
     for (const x of [4, 16]) d.pole(x, 0, 3.87, 0.068, 3.46, 0x296647)
     tree(19, 2, 6)
     flat(0, 3, 46, 6, 0.062, stone)
   }
   {
-    const { box, label, windows, tree } = site(159, 1681.18, -2372.9, -0.451)
+    const { box, d, face, bar, scrub, label, windows, tree } = site(159, 1681.18, -2372.9, -0.451)
     box(0, -6, 11, 10, 25.5, 28.6, 0xcab17b)
     box(0.5, 1.5, 16, 3.5, 0.03, 6.51, 0xb59c63)
     windows(0, 3.31, 13.7, 3.35, 6.14, 0x2a3439, 11, 1)
@@ -24049,9 +24350,44 @@ function buildFrontages({ site }) {
       for (let i = -4; i <= 4; i++) box(i * 1.73, 1.17, 0.17, 0.39, y - 0.01, y + 2.56, 0xb6a071)
       if (j % 2 === 1) condenser(box, -5.57, y, 1.68)
     }
-    tree(-13, 6, 13.9)
-    label('TORRE ROYAL', 4.5, 7.34, 1.39, 6.2, 1.17, '#718b76')
-    tree(-9, 4, 13.21)
+    // Exposed yellow corner spine and a dark, finned return along the side.
+    box(-6.92, -1.07, 2.49, 5.54, 5.84, 26.36, 0xb79e61)
+    box(7, 0, 1.8, 3.3, 5.84, 25.64, 0xc4ad75)
+    for (let j = 0; j < 5; j++) {
+      const y = 7.76 + j * 3.45
+      uvQuad(
+        d,
+        [-8.13, y, -23.9],
+        [-8.13, y, -3.79],
+        [-8.13, y + 2.54, -3.79],
+        [-8.13, y + 2.54, -23.9],
+        0x19232c,
+        -768.01,
+        0.01,
+        -11.98,
+        0.98
+      )
+      box(-7.93, -13.74, 1.26, 20.36, y - 0.82, y, 0xb29b64)
+      for (let i = 0; i <= 12; i++)
+        box(-8.45, -23.83 + i * 1.67, 0.79, 0.137, y - 0.07, y + 2.64, 0x73684b)
+    }
+    windows(0.25, 1.08, 10.68, 24.15, 25.12, 0x585349, 7, 1)
+    tree(-17, 4.41, 11.35)
+    label('TORRE ROYAL', 4, 7.31, 1.75, 5.36, 0.84, '#456056')
+    // Front planter, grated alley gate and roadside panel.
+    box(-10.26, 4.24, 6.35, 0.46, 0.06, 0.46, 0xbc9142)
+    for (let i = 0; i < 12; i++) scrub(-13.15 + i * 0.53, 3.98, 0.85 + 0.28 * sin(i), 0x738344)
+    for (let i = 0; i < 19; i++) box(-7.3 + i * 0.179, 3.73, 0.058, 0.089, 0.05, 2.74, 0xc0bdb0)
+    for (const y of [0.38, 2.51]) bar([-7.32, y, 3.73], [-4, y, 3.73], 0.041, 0xaea998)
+    d.pole(5.52, 0, 6.09, 0.108, 6.81, 0xada99c)
+    box(5.52, 6.09, 3.84, 0.22, 5.44, 6.77, 0x638b78)
+    label('FUNERARIA', 5.52, 6.38, 6.24, 3.68, 0.64, null, '#edf1e3')
+    label('24 HORAS', 5.52, 5.82, 6.24, 3.43, 0.63, null, '#edd2bc')
+    for (const x of [4.68, 6.36]) {
+      bar([x, 6.75, 6.11], [x, 7.13, 6.34], 0.04, steel)
+      box(x, 6.34, 0.56, 0.17, 7.05, 7.42, 0x424a49)
+      face(x, 6.44, 0.44, 7.13, 7.36, 0xb2b6aa)
+    }
     box(3, 2, 9, 4, 0.4, 3.8, 0xb2aa87)
     windows(3, 4.12, 8.81, 0.17, 2.74, 0x566365, 5, 1)
   }
@@ -24591,20 +24927,24 @@ function landmarkTools({ T, campus, batch, solid, districts, texture, foliage })
       fg = '#fff',
       font = 'bold',
       glow = false,
-      vertical = false
+      vertical = false,
+      slope = 0
     ) {
       const rows = glow && w / h < 4 ? 3 : 1
       const column = nextRow[1] < nextRow[0] ? 1 : 0
       const row = nextRow[column]
       nextRow[column] += rows
       if (nextRow[column] > 32) throw Error('Frontage atlas full')
-      labels.push({ text, bg, fg, font, glow, column, row, rows })
+      labels.push({ text, bg, fg, font, glow, column, row, rows, stacked: vertical === 'stacked' })
       const corners = [
         [x - w / 2, y - h / 2, z],
         [x + w / 2, y - h / 2, z],
         [x + w / 2, y + h / 2, z],
         [x - w / 2, y + h / 2, z],
       ]
+      // Some signs are mounted on a sloping parapet. Tilt the physical
+      // corners before changing glyph direction so both share the same plane.
+      if (slope) for (const p of corners) p[2] += (p[1] - y) * slope
       if (vertical) corners.push(corners.shift())
       uvQuad(
         paint,
@@ -24658,7 +24998,7 @@ function landmarkTools({ T, campus, batch, solid, districts, texture, foliage })
   }
   function finish() {
     signs.map = texture(1024, 2048, (c) => {
-      labels.forEach(({ text, bg, fg, font, glow, column, row, rows }) => {
+      labels.forEach(({ text, bg, fg, font, glow, column, row, rows, stacked }) => {
         c.save()
         c.translate(512 * column, 64 * row)
         c.scale(1, rows)
@@ -24674,6 +25014,22 @@ function landmarkTools({ T, campus, batch, solid, districts, texture, foliage })
         const bar = text === 'Lagar’s',
           cafe = text === 'C I V E T A'
         c.font = font + (bar ? ' 49px Georgia' : ' 45px Arial')
+        if (stacked) {
+          // Vertical UVs run from the foot to the top of a sign. Put the
+          // first glyph at the right edge and keep each letter upright.
+          c.fillStyle = fg
+          const pitch = 480 / text.length
+          for (let i = 0; i < text.length; i++) {
+            c.save()
+            c.translate(496 - (i + 0.5) * pitch, 32)
+            c.rotate(Math.PI / 2)
+            c.scale(1, 1.38)
+            c.fillText(text[i], 0, 2, 52)
+            c.restore()
+          }
+          c.restore()
+          return
+        }
         c.translate(256, 0)
         c.scale(Math.min(3, 468 / c.measureText(text).width), 1)
         c.translate(-256, 0)
@@ -25547,8 +25903,28 @@ function buildCityEntrances({ site }) {
     }
   }
   {
-    const { box, windows, d, tree, flat } = site(47, 1166, -2232, -0.448)
-    box(0, -1, 27, 23, 8, 24, 0xd6d0b8)
+    const { box, windows, d, tree, flat, face, bar } = site(47, 1166, -2232, -0.448)
+    box(0, -1, 27, 23, 8, 24, 0xc9c8b9)
+    box(0, -1, 27.8, 23.8, 23.87, 24.27, 0x85978c)
+    // Ground level runs back behind the projection of the pavement kiosk.
+    box(-7.23, 16.17, 16.4, 1.09, 5.15, 7.23, 0x5c7d8a)
+    face(-7.23, 16.73, 16.1, 5.34, 7, 0x436779)
+    for (let i = 0; i < 16; i++) face(-14.3 + i * 0.89, 16.75, 0.46, 5.76, 6.51, 0xbdc3b6)
+    for (let j = 0; j < 4; j++) {
+      const y = 10.1 + j * 3.18
+      for (let i = 0; i < 6; i++) {
+        const x = (i - 2.5) * 4.27
+        if ((i + j) % 3) continue
+        box(x + 0.43, 11.06, 0.92, 0.59, y, y + 0.51, 0x9b9992)
+        face(x + 0.43, 11.37, 0.7, y + 0.071, y + 0.44, 0x535553)
+        for (const h of [0.14, 0.26, 0.38]) face(x + 0.43, 11.38, 0.7, y + h, y + h + 0.032, 0xb5b1a3)
+      }
+    }
+    // Overhead lamp arm and amber signal case above the kiosk.
+    bar([-15.5, 7.03, 22], [-7, 7.29, 22], 0.092, 0xb18d43)
+    bar([-15.5, 6.25, 22], [-10, 7.18, 22], 0.056, 0x906d3d)
+    box(-7.13, 22, 0.6, 0.5, 5.55, 7.39, 0xb38632)
+    for (const y of [5.91, 6.46, 7]) box(-7.13, 22.31, 0.4, 0.35, y - 0.18, y + 0.18, 0x262a2b)
     for (let i = -2; i <= 2; i++) {
       d.pole(i * 5.1, 0, 16.39, 0.078, 6.01, 0x8c7356)
       box(i * 5.1, 16.39, 4.97, 0.094, 5.91, 6.08, 0xdfd7bd)
@@ -25577,8 +25953,8 @@ function buildCityEntrances({ site }) {
     }
     for (let i = 0; i < 6; i++) {
       const x = (i - 2.5) * 4.27
-      box(x, 10.6, 2.17, 0.32, 8, 24, i % 2 ? 0xc18669 : 0xba785c)
-      windows(x, 10.82, 2.17, 9, 23.7, 0x686869, 2, 6)
+      box(x, 10.6, 2.17, 0.32, 8, 24, i % 2 ? 0xb9927d : 0xae846b)
+      windows(x, 10.82, 2.17, 9, 23.7, 0x647371, 2, 6)
       for (let j = 0; j < 6; j++)
         box(x, 10.9, 2.25, 0.46, 10.41 + j * 2.45, 11.4 + j * 2.45, 0xb9795f)
     }
@@ -25602,9 +25978,20 @@ function buildCityEntrances({ site }) {
     box(-1.1, 9, 0.46, 0.46, 0, 1.24, 0x706e60)
     bar([-1.1, 10, 9], [-1.1, 11.55, 9], 0.053, stone)
     bar([-2.21, 10.5, 9], [0.01, 10.5, 9], 0.074, stone)
-    for (let j = 0; j < 3; j++)
-      face(3.65 + j * 5.25, 4.54, 4.86, 2.63, 3.68, [0x445275, 0xccc3a3, 0xdd9237][j])
+    // Set the stair behind a glazed entrance instead of a blank plinth.
     box(-6, 0.25, 12, 1.45, 0, 18, limestone)
+    windows(-5.06, 1.04, 9.92, 0.11, 4.42, 0x253343, 8, 2)
+    box(-4.68, 2.3, 11.36, 4.61, 3.74, 4.31, 0x6d6556)
+    for (const x of [-9.9, -6.42, -2.85, 0.49]) d.pole(x, 0, 4.31, 0.17, 3.95, 0xbcb7ac)
+    box(-6.06, 4.41, 7.8, 0.73, 3.72, 4.32, 0x847665)
+    for (const y of [3.84, 4.18]) face(-6.06, 4.79, 7.75, y, y + 0.061, 0xd4cabc)
+    for (let i = 0; i < 3; i++) {
+      const x = 3.65 + 5.25 * i
+      box(x, 4.43, 5.13, 0.21, 2.51, 3.58, [0x3b6683, 0xbca883, 0xd1a942][i])
+      face(x, 4.56, 4.86, 3.36, 3.44, 0xe1c8a3)
+      face(x, 4.56, 4.86, 2.63, 2.72, 0xb1a790)
+      windows(x, 4.51, 4.32, 0.37, 2.42, 0x24313a, 4, 1)
+    }
     windows(-5, 0.99, 9, 4.8, 17.9, 0x435167, 6, 6)
     box(-11.7, 0.87, 3.35, 3.1, 0.08, 20.4, limestone)
     for (let i = -2; i <= 2; i++) {
@@ -25645,6 +26032,30 @@ function buildCityEntrances({ site }) {
       d.pole(x, 8.75, 9, 0.25, 0.56, white)
     }
     for (let j = -2; j <= 2; j++) d.pole(j * 4.9 + 10.66, 0, 2.03, 0.14, 11.1, stone)
+    for (const [x, y] of [
+      [1.1, 4.58],
+      [9, 8.11],
+      [1.1, 11.64],
+    ]) {
+      box(x, 4.02, 1.86, 2.21, y - 0.36, y, 0xa29584)
+      box(x + 0.78, 4.82, 0.26, 0.36, 0.04, y, 0xada08c)
+      bar([x - 0.9, y + 1.09, 5.11], [x + 0.9, y + 1.09, 5.11], 0.055, metal)
+      for (const u of [-0.89, 0.89]) bar([x + u, y, 5.11], [x + u, y + 1.09, 5.11], 0.043, metal)
+    }
+    for (let j = 0; j < 2; j++) {
+      const y = 4.58 + j * 3.53,
+        start = j ? 9 : 1.1,
+        end = j ? 1.1 : 9
+      bar([start, y, 4.59], [end, y + 3.53, 4.59], 0.22, 0x997d65)
+      for (const h of [0.41, 0.74, 1.08])
+        bar([start, y + h, 4.68], [end, y + h + 3.53, 4.68], 0.036, metal)
+      for (let k = 0; k < 12; k++) {
+        const x = start + ((end - start) * k) / 12,
+          step = y + (3.53 * k) / 12
+        box(x, 4.37, 0.72, 0.86, step - 0.17, step + 0.08, 0x988574)
+        bar([x, step, 4.7], [x, step + 1.07, 4.7], 0.035, metal)
+      }
+    }
   }
   {
     const { d, box, tree, band, windows, flat, label } = site(54, 1272, 812, -2.055)
@@ -27835,7 +28246,97 @@ const airportBays = [-12.1, 0.45, 10.52].map((u, i) => ({
   color: [0x25282a, 0x1b1c20, 0x989aa3][i],
   style: [1, 0, 0][i],
 }))
-const fixedBays = chapelBays.concat(frontBays, palmarBays, airportBays)
+// Parallel curbside bays near commercial frontages. These are estimated
+// positions, checked against the road and building outlines in flight.cjs.
+// [landmark, east, south, heading]. Keep them out of the lot generator so
+// neither tile order nor occupancy changes a pedestrian's collision shape.
+const curbBays = [
+  [47, 1161.1, -2211.8, 1.512],
+  [49, 1276.4, -1296.6, 0.725],
+  [49, 1287, -1308.5, 0.725],
+  [83, -355.3, 271.9, 1.224],
+  [83, -360.5, 261.3, 1.226],
+  [83, -345.5, 255.9, 1.226],
+  [108, -327.7, 45.4, -1.916],
+  [108, -348.4, 52.8, -1.916],
+  [108, -322, 43.3, -1.916],
+  [110, 442.7, 183.6, 1.25],
+  [110, 443.6, 205.1, -1.921],
+  [110, 428.6, 210.6, -1.921],
+  [127, 99, 222.1, 2.791],
+  [127, 102.8, 232.3, 2.791],
+  [144, 1146.2, -1872.5, 2.036],
+  [144, 1160.5, -1865.4, 2.036],
+  [159, 1673.4, -2364.5, -1.133],
+  [159, 1678.9, -2362, -1.133],
+  [153, 1676.6, -2453, -1.073],
+  [153, 1666.1, -2458.8, -1.073],
+  [39, -618.3, 320.3, 1.229],
+  [39, -612.6, 318.3, 1.229],
+  [41, -810.8, 4.6, 1.22],
+  [41, -795.8, -0.9, 1.22],
+  [41, -784.6, -5, 1.22],
+  [44, -24.2, -117.4, 2.802],
+  [46, 69.4, 256.9, -1.915],
+  [46, 58.1, 261, -1.915],
+  [80, 483, 140.4, -1.919],
+  [80, 479.6, 150.6, 1.228],
+  [95, 1728.9, -1438.7, 2.313],
+  [102, 40.6, -167.8, -0.348],
+  [102, 32.1, -136.1, -0.349],
+  [104, -684.5, 174.5, -1.913],
+  [104, -675.1, 183, -1.915],
+  [107, -491.7, 117.2, -1.915],
+  [107, -497.4, 119.2, -1.915],
+  [123, -696.3, 178.7, -1.913],
+  [123, -711.3, 184, -1.913],
+  [123, -717, 186.1, -1.913],
+  [124, -408.8, 87.4, -1.915],
+  [124, -403.1, 85.4, -1.915],
+  [128, 165.3, 222.5, -1.915],
+  [128, 150.3, 227.9, -1.915],
+  [128, 144.6, 230, -1.915],
+  [130, -21.1, 464, 1.226],
+  [130, -6, 458.6, 1.226],
+  [130, -0.3, 456.6, 1.226],
+  [142, -5971.3, 2831, -0.792],
+  [142, -5982.7, 2819.8, -0.792],
+  [143, 1532.9, -2262.9, -2.698],
+  [143, 1526, -2248.5, -2.698],
+  [145, 1668.4, -2035.2, -1.123],
+  [145, 1654, -2042.1, -1.123],
+  [146, 1578.5, -1665.6, 2.084],
+  [146, 1592.4, -1657.7, 2.084],
+  [151, 1522, -1292.5, -2.42],
+  [151, 1511.4, -1280.5, -2.42],
+  [156, 1307.8, 1592.3, 2.591],
+  [156, 1316.1, 1606, 2.591],
+].map(([landmark, x, z, angle], i) => ({
+  x,
+  z,
+  angle,
+  landmark,
+  curb: true,
+  style: i % 5 === 2 ? 1 : 0,
+  color: paintColors[(landmark + i * 3) % paintColors.length],
+}))
+// Bucket the full vehicle envelope with room for the player's radius.
+// Checking for a collision should never scan every curb in the city.
+const curbIndex = new Map()
+for (const bay of curbBays) {
+  for (let i = Math.floor((bay.x - 5) / 64); i <= Math.floor((bay.x + 5) / 64); i++)
+    for (let j = Math.floor((bay.z - 5) / 64); j <= Math.floor((bay.z + 5) / 64); j++) {
+      const key = i * 10000 + j
+      if (!curbIndex.has(key)) curbIndex.set(key, [])
+      curbIndex.get(key).push(bay)
+    }
+}
+function curbOccupied(x, z, radius) {
+  const local = curbIndex.get(entranceBucket(x, z))
+  if (local) for (const bay of local) if (inBay(x, z, radius, bay, 1, 2.25)) return true
+  return false
+}
+const fixedBays = chapelBays.concat(frontBays, palmarBays, airportBays, curbBays)
 function parkedCars(areas, ox, oz, size) {
   const result = fixedBays.filter((b) => b.x >= ox && b.x < ox + size && b.z >= oz && b.z < oz + size)
   for (const area of areas) {
@@ -27854,6 +28355,7 @@ function inBay(x, z, radius, b, s, l) {
   return Math.abs(c * dx + sn * dz) < s + radius && Math.abs(c * dz - sn * dx) < l + radius
 }
 function parkedAt(x, z, radius) {
+  if (curbOccupied(x, z, radius)) return true
   if (Math.abs(x + 3254) < 18 && Math.abs(z - 1069) < 12)
     for (const bay of airportBays) if (inBay(x, z, radius, bay, 1, 2.25)) return true
   if (palmarApron(x, z))
@@ -31152,12 +31654,21 @@ function createWorld() {
   shadowPlane.rotation.x = -Math.PI / 2
   shadowPlane.receiveShadow = true
   scene.add(shadowPlane)
+  const density = cloudDensity(T)
   const skyTexture = surfaceImage(T, 'sky')
   const sky = new T.Mesh(
     new T.SphereGeometry(510, 48, 32),
     new T.MeshBasicMaterial({ map: skyTexture, side: T.BackSide, depthWrite: false, fog: false })
   )
   sky.material.onBeforeCompile = (shader) => {
+    skyLighting(shader, density)
+    shader.vertexShader =
+      'varying vec3 skyRay;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nskyRay=mat3(modelMatrix)*position;'
+      )
+    shader.fragmentShader = 'varying vec3 skyRay;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
@@ -31165,6 +31676,10 @@ function createWorld() {
       float cloud=smoothstep(.28,.79,diffuseColor.r);
       vec3 tropical=mix(vec3(.65,.8,.92),vec3(.035,.246,.648),altitude);
       diffuseColor.rgb=mix(tropical,diffuseColor.rgb*vec3(1.55,1.62,1.52),.36+cloud*.59);
+      vec3 ray=normalize(skyRay);
+      float clouds=cloudCover(ray);
+      vec3 bank=mix(vec3(.45,.548,.68),vec3(1.,.976,.938),clouds);
+      diffuseColor.rgb=mix(diffuseColor.rgb,bank,.94*clouds);
       `
     )
   }
@@ -31554,7 +32069,9 @@ function createWorld() {
   // Sky variation on glazed panels without another render target.
   const reflectedTowers = surfaceImage(T, 'towers')
   solid.onBeforeCompile = (shader) => {
+    shader.fragmentShader = '#define STREET_FINISH 1\n' + shader.fragmentShader
     districtFinish(shader)
+    skyLighting(shader, density)
     shader.uniforms.reflection = { value: reflectedTowers }
     shader.uniforms.reflectedSky = { value: skyTexture }
     // One reused mipmapped texture for street-scale concrete and paint wear.
@@ -31575,12 +32092,19 @@ function createWorld() {
       if(curtain || (facadeUV.x > -2048. && diffuseColor.b>diffuseColor.r*1.68 && diffuseColor.b>.055 && diffuseColor.b>diffuseColor.g*1.18)){
         vec3 skyDir=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
         float horizon=smoothstep(-.15,.21,skyDir.y);
-        float haze=.05*smoothstep(.3,.9,sin(skyDir.x*18.+skyDir.y*9.)+.3*cos(skyDir.z*11.));
+        vec3 frameLight=outgoingLight;
         vec2 streetUV=vec2(abs(fract((skyDir.x-skyDir.z)*1.23)*2.-1.),clamp(.5+skyDir.y*.99,.19,.88));
         vec3 street=texture2D(reflection,streetUV).rgb;
-        vec3 environment=street*vec3(.32,.34,.39)+vec3(.072,.154,.245)*horizon+vec3(haze);
+        vec3 environment=street*vec3(.36,.39,.41)+vec3(.076,.145,.209)*horizon;
         float fresnel=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-        float pane=mix(.105,1.01,smoothstep(.031,.19,diffuseColor.g));
+        float pane=mix(.142,.94,smoothstep(.031,.19,diffuseColor.g));
+        if(curtain){
+          // Keep the tint of smoked and bronze panes under the sky reflection.
+          float cloud=cloudCover(skyDir);
+          vec3 tint=normalize(max(vColor.rgb,vec3(.006)));
+          environment=(environment+vec3(.26,.212,.162)*cloud)*(.46+.91*tint);
+          pane=mix(.235,.83,smoothstep(.024,.21,vColor.g));
+        }
         outgoingLight=outgoingLight*.69+environment*(.68+fresnel)*pane;
         if(facadeUV.x < -1792. && facadeUV.x > -2048.){
           vec3 bright=vec3(.32,.53,.88)*smoothstep(.03,.76,skyDir.y);
@@ -31593,6 +32117,7 @@ function createWorld() {
           float head=1.-.42*smoothstep(.81,1.,fract(facadeUV.y));
           outgoingLight=(diffuseColor.rgb*.32+bright*(.24+.42*abs(skyDir.x))+environment*.29+vec3(.16,.23,.28)*shine+clouds*vec3(.29,.33,.42))*head;
         }
+        outgoingLight=mix(outgoingLight,frameLight,frameCoverage);
       }
       float proximity=1.-smoothstep(32.,102.,length(vViewPosition));
       if (proximity>0.) {
@@ -31605,6 +32130,14 @@ function createWorld() {
         float streak=abs(n.y)>.75 ? .39 : .56;
         float patinaMix=1.+grain*.26+rain*streak-base*(.40+.38*rain);
         outgoingLight*=mix(1.,patinaMix,proximity*(curtain?.22:1.));
+      }
+      if(facadeUV.x < -2560. && facadeUV.x > -2816.){
+        // Narrow pools at the base of the Rosa Bela piers. Baking the cone
+        // profile into their UVs avoids a shadow map per ground fixture.
+        float side=abs(fract(-facadeUV.x)-.5);
+        float beam=(1.-smoothstep(.01,.58,facadeUV.y))*
+                   (1.-smoothstep(.04,.28+.5*facadeUV.y,side));
+        outgoingLight+=vec3(.08,.47,.65)*beam;
       }
       #include <opaque_fragment>
     `
@@ -31687,10 +32220,18 @@ function createWorld() {
   box(distantCar, 0xffffff, 0, 1.48, 0.08, 1.38, 0.05, 1.98)
   function paintParking(c, bays) {
     c.fillStyle = '#eee0ae'
-    for (const { x, z, angle } of bays) {
+    for (const { x, z, angle, curb } of bays) {
       c.save()
       c.translate(x, z)
       c.rotate(angle)
+      if (curb) {
+        c.fillStyle = '#665e55'
+        c.fillRect(-1.34, -2.89, 2.68, 5.78)
+        c.fillStyle = '#dfc9a591'
+        for (const end of [-2.79, 2.69]) c.fillRect(-1.19, end, 2.38, 0.104)
+        c.restore()
+        continue
+      }
       c.fillRect(-1.62, -2.56, 0.115, 5.12)
       c.fillRect(1.53, -2.56, 0.115, 5.12)
       c.fillRect(-1.62, -2.56, 3.26, 0.115)
@@ -31784,6 +32325,7 @@ function createWorld() {
           clearApproach(x, z) ||
           outdoorField(x, z) ||
           rd.d < rd.w / 2 + 1.7 ||
+          curbOccupied(x, z, 0.71) ||
           blocked(x, z, 0.5)
         )
           continue
@@ -31835,6 +32377,7 @@ function createWorld() {
               z < z0 ||
               z >= z0 + tile ||
               bahiaAccess(x, z) ||
+              curbOccupied(x, z, 0.92) ||
               palmarApron(x, z) ||
               roadAt(x, z, data[0]).d < width * 0.49
             )
@@ -31851,6 +32394,7 @@ function createWorld() {
               if (
                 roadAt(px, pz, data[0]).d > width / 2 + 1 &&
                 !blocked(px, pz) &&
+                !curbOccupied(px, pz, 0.75) &&
                 !outdoorField(px, pz) &&
                 !clearApproach(px, pz)
               )
