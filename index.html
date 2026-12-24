@@ -2494,17 +2494,19 @@ function districtMesh(block, model) {
       for (let k = 0; k < p.length - 2; k += 2)
         ring.push(new THREE.Vector2(p[k] - p[0], p[k + 1] - p[1]))
     const faces = THREE.ShapeUtils.triangulateShape(ring.slice(), [])
-    const planes = roofPlanes(ring, faces, shape, bearing)
+    // Keep the mapped outlines for CVG's low terraces and give them flat coping.
+    const plaza = block === city.blocks[50] || block === city.blocks[49] || block === city.blocks[48]
+    const planes = roofPlanes(ring, faces, plaza ? 0 : shape, bearing)
     return {
       ring,
       planes,
       bottom: bottom / 10,
-      top: top / 10,
+      top: plaza ? 0.54 : top / 10,
       levels,
       material,
       wall: districtPalette[wall],
-      roof: districtPalette[roof],
-      rise: rise / 10,
+      roof: plaza ? 0xcdada0 : districtPalette[roof],
+      rise: plaza ? 0 : rise / 10,
     }
   })
 }
@@ -2539,6 +2541,18 @@ function drawDistrict(block, model, ox, oz, { solid, walls }, street) {
         len = a.distanceTo(b)
       if (len < 0.01) continue
       const corners = [at(a, low), at(b, low), at(b, eaves), at(a, eaves)]
+      const site = facadeSites.get(block)
+      if (site) {
+        const dx = (b.x - a.x) / len,
+          dz = (b.y - a.y) / len
+        const face = (d, h, f = 0) => [
+          x + a.x + d * dx - dz * f * winding,
+          h,
+          z + a.y + d * dz + dx * f * winding,
+        ]
+        drawElevation(site, solid, face, len, low, eaves, levels, street)
+        continue
+      }
       if (len < 1.9 || eaves - low < 2.1) solid.quad(...corners, wall)
       else if (material === 0 && model.kind === 1) {
         uvQuad(
@@ -3251,7 +3265,7 @@ const sites = [
   ['Mercado de Unare', -3112, 2207, 'Unare'],
   ['CTE Cachamay', 3685, -1850, 'Cachamay'],
   ['Hospital Uyapar', -645, 1260, 'Alta Vista Sur'],
-  ['Aeropuerto PZO', -3250, 930, 'Unare'],
+  ['Aeropuerto PZO', -3259, 1058, 'Unare'],
   ['Plaza Los Olivos', 1733, 1441, 'Los Olivos'],
   ['Parque Cachamay', 3650, -1470, 'Cachamay'],
   ['Terminal de pasajeros', -1982, 770, 'Unare'],
@@ -5027,7 +5041,7 @@ const landmarks=[
 ["Aerocav",-4592,1827,"building"],
 ["Aerolineas Estelar",-3239,1023,"shop"],
 ["Aeropostal",129,289,"shop"],
-["Aeropuerto Internacional Manuel Carlos Piar",-3385,879,"airport"],
+["Aeropuerto Internacional Manuel Carlos Piar",-3259,1058,"airport"],
 ["Aeropuerto de Macagua",7314,1795,"airport"],
 ["After Five, C.A.",152,93,"shop"],
 ["Agamont",1287,-693,"school"],
@@ -12334,7 +12348,7 @@ const highlights = [
 ["Club Náutico Caroní", 3964, -2475, "park", "Sports"],
 ["Club Caronoco", -1582, -2174, "park", "Sports"],
 ["Club de Fútbol Los Olivos", 1624, 1415, "park", "Sports"],
-["Orinokia Mall", -1266, 298, "market", "Shopping"],
+["Orinokia Mall", -1350, 437, "market", "Shopping"],
 ["C.C. Ciudad Alta Vista I", -336, 157, "market", "Shopping"],
 ["C.C. Ciudad Alta Vista II", -625, 261, "market", "Shopping"],
 ["C.C. Costa América", 772, -970, "market", "Shopping"],
@@ -12386,7 +12400,7 @@ const highlights = [
 ["Torre Angi", 1611, -1575, "building", "Skyline"],
 ["Torre Empresarial Atlantis", -496, 60, "building", "Skyline"],
 ["Torre Latina", 148, -150, "building", "Skyline"],
-["Aeropuerto Internacional Manuel Carlos Piar", -3385, 879, "airport", "City life"],
+["Aeropuerto Internacional Manuel Carlos Piar", -3259, 1058, "airport", "City life"],
 ["Terminal de Pasajeros de Puerto Ordaz", -1864, 863, "civic", "City life"],
 ["Puente Caroní", 4262, -2951, "road", "City life"],
 ["Puente Angosturita", 1906, -4773, "road", "City life"],
@@ -12492,7 +12506,7 @@ const viewpoints = {
 "Torre Angi":[1556.9,-1589.5,1611,-1575],
 "Torre Empresarial Atlantis":[-542.2,79.1,-496,60],
 "Torre Latina":[154.5,-100.4,148,-150],
-"Aeropuerto Internacional Manuel Carlos Piar":[-3402.8,881.3,-3385,879],
+"Aeropuerto Internacional Manuel Carlos Piar":[-3250,1088,-3259,1058],
 "Terminal de Pasajeros de Puerto Ordaz":[-1868.7,880.4,-1864,863],
 "Puente Caroní":[4238,-2951,4262,-2951],
 "Puente Angosturita":[1899.1,-4756.4,1906,-4773],
@@ -12697,7 +12711,13 @@ const forecourts = [
   [-810, 232, 0.346, 12, 49, 7],
 ]
 function clearApproach(x, z) {
-  if (hyp(x + 844, z - 338) < 42 || hyp(x + 52, z - 53) < 14 || nearEntrance(x, z, 7)) return true
+  if (
+    hyp(x + 844, z - 338) < 54 ||
+    hyp(x + 52, z - 53) < 14 ||
+    nearEntrance(x, z, 11) ||
+    acrossEntrance(x, z)
+  )
+    return true
   for (const [u, v, yaw, w, d] of forecourts) {
     if (Math.abs(x - u) + Math.abs(z - v) > 150) continue
     const depth = (x - u) * sin(yaw) + (z - v) * cos(yaw)
@@ -13757,39 +13777,79 @@ function createLandmarkModels(T, parent, batch, solid, texture, board, shops, fo
   band([48, 0.1], [59, 0.1], 0xb65c42)
   for (let i = 0; i < 9; i++) band([38 + i * 1.15, 0.11], [38.12 + i * 1.15, 0.11], 0xffe7c7)
   ground(bowl, 0, 0, 72, 114, pitch, 0.15)
+  // Seats and risers share the stadium batch. Narrow radial steps interrupt the lower flag.
   for (let i = 0; i < 24; i++) {
     const a = 56 + i * 1.76,
       h = 2 + i * 0.9
-    band([a, h], [a + 1.8, h + 0.95], (j) =>
-      j % 7 === 0
-        ? 0xe3d7bf
-        : [0x176c9b, 0x297fad, 0xffb72d, 0xf1cb39, 0x226391, 0x337eaa][Math.floor(i / 4)]
-    )
+    const onAisle = (j) => (j + 3) % 5 === 0
+    band([a, h], [a + 1.76, h + 0.81], (j) => {
+      if (i === 10 || i === 11) return 0x484848
+      if (i < 10 && j >= 21 && j <= 34) return [0xb53238, 0x234d93, 0xdaa72c][Math.floor(i * 0.299)]
+      if (i < 10 && j >= 52 && j <= 55) return j % 2 === 0 ? 0x276344 : 0x3d5d8e
+      if (i > 19 && j % 7 === 4) return 0x404040
+      return onAisle(j) ? 0xcaa359 : i < 10 ? 0xbcb8aa : 0xadaea8
+    })
+    band([a + 1.76, h + 0.81], [a + 1.76, h + 0.9], 0x6c635b)
   }
-  band([97, 0], [101, 24], 0xc6c3b5)
-  band([101, 10], [102, 18], 0x235674)
+  // Blocks of green seats spell ESTADO on the north turn.
+  const letters = [
+    [7, 4, 7, 4, 7],
+    [7, 4, 7, 1, 7],
+    [7, 2, 2, 2, 2],
+    [2, 5, 7, 5, 5],
+    [6, 5, 5, 5, 6],
+    [7, 5, 5, 5, 7],
+  ]
+  const seat = (x, y) => point(((50 - x * 0.61) * TAU) / 112, 70 - y * 1.95, 9.84 - y * 0.998)
+  for (const [k, rows] of letters.entries()) {
+    for (const [row, bits] of rows.entries()) {
+      for (let i = 0; i < 3; i++) {
+        if (!(bits & (4 >> i))) continue
+        const x = k * 4 + i
+        d.quad(seat(x, row), seat(x + 1, row), seat(x + 1, row + 1), seat(x, row + 1), 0x115344)
+      }
+    }
+  }
+  band([97, 0], [101, 24], 0x454448)
+  band([101, 10], [102, 18], 0x233645)
   band([102, 18], [102, 19], 0xeab242)
   for (let i = 0; i < 112; i++) {
     const a = (i * TAU) / 112,
       b = ((i + 1) * TAU) / 112
     const [x, , z] = point(a, 103, 0)
-    d.pole(x, 0, z, 0.87, 27, 0xe4dcca)
-    const top = (angle) => 28 + 3 * Math.abs(sin(angle))
-    const edge = (angle) => (sin(angle) < -0.61 ? 68 : 79)
+    d.pole(x, 0, z, 0.64, 26, 0x41475a)
+    // Paired panels form the fabric vaults around the two ends and the east stand.
+    // The west roof is a separate straight run between the two stair drums.
+    if (sin((a + b) * 0.5) < -0.937) continue
+    const rib = (angle, t, outer) => {
+      // Ease the inner vault down below the open stair landings at each end.
+      const step = clamp((-sin(angle) - 0.73) / 0.12, 0, 1)
+      return point(
+        angle,
+        outer ? 109 : 77,
+        (outer ? 25 : 29) + sin(t * Math.PI) * (3.1 - step * 2.54)
+      )
+    }
+    const vault = (t, outer) => rib(a + (b - a) * t, ((i % 2) + t) * 0.5, outer)
+    for (let j = 0; j < 3; j++) {
+      const u = j / 3,
+        v = (j + 1) / 3
+      const gray = [0xb4c0cd, 0xcdced1, 0xd3d6de, 0xd9dde2, 0xc4c9d1, 0xaebac8][(i % 2) * 3 + j]
+      d.quad(vault(u, true), vault(v, true), vault(v, false), vault(u, false), gray)
+      d.quad(
+        vault(u, false),
+        vault(v, false),
+        point(a + (b - a) * v, 77, 28),
+        point(a + (b - a) * u, 77, 28),
+        0x909ba3
+      )
+    }
     d.quad(
-      point(a, 109, 25),
-      point(b, 109, 25),
-      point(b, edge(b), top(b)),
-      point(a, edge(a), top(a)),
-      i % 2 ? 0xedeae2 : 0xfffcf4
-    )
-    d.quad(point(a, 109, 25), point(b, 109, 25), point(b, 109, 23.3), point(a, 109, 23.3), 0xf3f1e7)
-    d.quad(
-      point(a, 109, 25),
-      point(a, edge(a), top(a)),
-      point(a, edge(a), top(a) + 0.55),
-      point(a, 109, 26.8),
-      0xadbac0
+      point(a, 76.7, 28),
+      point(b, 76.7, 28),
+      point(b, 76.7, 27.36),
+      point(a, 76.7, 27.36),
+      0x495665
     )
   }
   for (const x of [-72, 72])
@@ -13884,29 +13944,7 @@ function createLandmarkModels(T, parent, batch, solid, texture, board, shops, fo
   for (const x of [-9, 9]) glass.pole(x, 0, 30, 0.27, 4.5, 0xa9acb2)
   glass.finish()
   board(meru, 'Hotel Plaza Merú', 0, 6.23, 31.82, 0, 16, 2.45, '#184d42', '#e5f8c0')
-  board(meru, 'Hotel Plaza Merú', 0, 61, -3.97, 0, 18, 3.2, '#164c4a', '#aff592')
-  const cvg = campus(-844, 338)
-  cvg.rotation.y = 0.345
-  const bronze = batch(cvg, solid)
-  const plinth = stage(bronze, (a, r, y) => [sin(a) * r, y, cos(a) * r], 36)
-  plinth([19, 0.08], [11, 1.55], 0xbf8970)
-  plinth([11, 1.55], [0, 1.55], 0xc7c0ab)
-  for (const i of [-1, 0, 1])
-    prism(
-      bronze,
-      3 * i,
-      0,
-      2.5,
-      2,
-      1.55,
-      i ? 8 : 11,
-      [0x857460, 0xb69656, 0x999b99][i + 1],
-      0xf4d7a7,
-      i * 0.43
-    )
-  for (let i = 0; i < 8; i++)
-    prism(bronze, 0, 25 + i * 1.7, 32 + i, 1.8, 0.1, 0.3 + i * 0.12, 0xad9379, 0xe5cfb5)
-  bronze.finish()
+  board(meru, 'Hotel Plaza Merú', 0, 63.15, -3.97, 0, 18, 2.3, '#164c4a', '#aff592')
   // Each entrance uses local coordinates relative to its mapped frontage.
   // Batch construction detail once and share geometry with the atlas scene.
   const districts = []
@@ -14085,18 +14123,18 @@ function createLandmarkModels(T, parent, batch, solid, texture, board, shops, fo
     for (let i = -2; i <= 2; i++) slab(i * 7.5, 0.82, 7.44, 0.23, 0.05, 5.62, glassBlue)
     slab(0, 8, 40, 0.25, 5.7, 0.15, steel)
     for (const x of [-11, -5, 5, 11]) slab(x, 7.8, 0.34, 0.54, 7.33, 2.48, steel)
-    slab(0, 8, 26, 0.3, 8.1, 3.88, 0x155a47)
-    board(root, 'Orinokia   MALL', 0, 10, 8.2, 0, 25.5, 3.6, '#155a47')
+
+    board(root, 'Orinokia   MALL', 0, 5.21, 8.2, 0, 8, 1.21, '#155a47')
     for (const u of [-18, -11, 11, 18]) planter(u, 8.7)
     // Freestanding white pylons and curved coloured fins at the mall.
-    for (const u of [-17, -11.4]) {
+    for (const u of [-34, -28.4]) {
       slab(u, 17, 0.96, 1.26, 0, 19.1, white)
       slab(u, 17.7, 0.45, 0.14, 0, 18.44, 0xead9b9)
     }
     for (const [i, col] of [0x0a865d, 0xffb31d, 0xcd3925, 0x167db3].entries()) {
       function arc(t, y) {
         return [
-          -18.3 + t * 8,
+          -35.3 + t * 8,
           10 + i * 1.63 + y + sin(t * 2.6 + i * 0.24) * 1.48,
           17.92 + sin(t * 3.14) * 1.4,
         ]
@@ -14113,8 +14151,8 @@ function createLandmarkModels(T, parent, batch, solid, texture, board, shops, fo
     const { root, mesh, slab, arcade, planter } = frontage(2015, -100, -2.25)
     arcade(31, 6, 4.5, white)
     windows(root, 5, 5.76, 3.86, 1.08)
-    slab(0, 6, 32, 0.63, 4.44, 2.91, 0x145d80)
-    board(root, 'UCAB     GUAYANA', 0, 5.95, 6.36, 0, 22, 2.56, '#115579')
+    slab(-9, 6, 11, 0.63, 4.44, 1.26, 0x145d80)
+    board(root, 'UCAB     GUAYANA', -9, 5.08, 6.36, 0, 10.86, 1.2, '#115579')
     for (let i = -2; i <= 2; i++) {
       slab(i * 5.8, 0.8, 5.7, 0.29, 0.12, 4.18, glassBlue)
       slab(i * 5.8, 1, 0.13, 0.13, 0.12, 4.18, white)
@@ -14136,7 +14174,7 @@ function createLandmarkModels(T, parent, batch, solid, texture, board, shops, fo
       mesh.pole(-19 + i * 2.6, 0, 9, 0.066, 9.7, steel)
       slab(-18 + i * 2.6, 9, 2, 0.07, 8, 1.45, col)
     }
-    board(root, 'Centro Ítalo Venezolano', 0, 6, 0.91, 0, 26, 2.9, '#185043')
+    board(root, 'Centro Ítalo Venezolano', 10.3, 6, 1.48, 0, 8.7, 1.24, '#185043')
     for (const u of [-15, -6, 6, 15]) planter(u, 7.66)
     mesh.finish()
   }
@@ -14148,7 +14186,11 @@ function createLandmarkModels(T, parent, batch, solid, texture, board, shops, fo
     districts.push(fences)
   }
   addLandmarkDetails({ T, campus, solid, batch, stage, board, bowl, districts })
-  return [bowl, loyola, meru, cvg, ...districts]
+  const builders = landmarkTools({ T, campus, batch, solid, districts, texture, foliage })
+  buildPublicSpaces(builders)
+  buildCityEntrances(builders)
+  builders.finish()
+  return [bowl, loyola, meru, ...districts]
 }
 
 // Proportions from public exterior views, tied to the same OSM frame as
@@ -14174,9 +14216,32 @@ function addLandmarkDetails({ T, campus, solid, batch, stage, board, bowl, distr
     for (let i = 0; i < 36; i++) {
       const a = (i * TAU) / 36,
         b = ((i + 1) * TAU) / 36
-      const top = (t) => 33 - 3.3 * cos(t)
+      const top = (t) => 33.36 - 3.18 * cos(t)
       west.quad(drum(a, 18, 30), drum(b, 18, 30), drum(b, 18, top(b)), drum(a, 18, top(a)), 0xffbf38)
-      west.tri(drum(a, 18, top(a)), drum(b, 18, top(b)), [-91, 33, end * 74], 0xb4bec1)
+      west.tri(drum(a, 18, 29.86), drum(b, 18, 29.86), [-91, 29.86, end * 74], 0x716d69)
+      west.quad(
+        drum(a, 18, top(a)),
+        drum(b, 18, top(b)),
+        drum(b, 18, top(b) + 0.32),
+        drum(a, 18, top(a) + 0.32),
+        metal
+      )
+      // Rails follow the curved inside edge. A few light beams span the open top.
+      for (const y of [30.4, 31.7, 33.1, 34.5]) {
+        if (y > top(a)) continue
+        west.quad(
+          drum(a, 17.68, y),
+          drum(b, 17.68, y),
+          drum(b, 17.68, y + 0.28),
+          drum(a, 17.68, y + 0.28),
+          0xdce0de
+        )
+      }
+      if (i < 18 && i % 3 === 1) {
+        const len = 35 * sin(a)
+        prism(west, -91 + 17.5 * cos(a), end * 74, 0.4, len, top(a) - 0.26, top(a) + 0.08, 0xb6bfbe)
+      }
+      if (i % 2 === 0) west.pole(...drum(a, 17.9, 30), 0.17, top(a) - 29, 0xc2c2bb)
     }
   }
   for (let bay = -4; bay <= 4; bay++) {
@@ -14191,7 +14256,13 @@ function addLandmarkDetails({ T, campus, solid, batch, stage, board, bowl, distr
     west.pole(-111, 0, z - 5, 0.31, 25.8, chalk)
     for (let i = 0; i < 10; i++) {
       const roof = (x, t) => [x, 25.8 + 2.9 * sin((Math.PI * t) / 10), z - 5 + t]
-      west.quad(roof(-113, i), roof(-78, i), roof(-78, i + 1), roof(-113, i + 1), chalk)
+      west.quad(
+        roof(-113, i),
+        roof(-78, i),
+        roof(-78, i + 1),
+        roof(-113, i + 1),
+        [0x9caec3, 0xc2cddc, 0xd6d6d9, 0xc2cddc, 0x9caec3][Math.floor(i / 2)]
+      )
       west.quad(
         roof(-113, i),
         roof(-113, i + 1),
@@ -14277,7 +14348,7 @@ function addLandmarkDetails({ T, campus, solid, batch, stage, board, bowl, distr
   }
   prism(wall, 0, 0, 29, 2.8, 20.6, 21.65, 0xcfc6b4)
   wall.finish()
-  board(library, 'BIBLIOTECA    •    UCAB', 0, 14, -0.65, Math.PI, 10, 1.75, '#823f31')
+  board(library, 'BIBLIOTECA    •    UCAB', 9, 3.2, -1.74, Math.PI, 5.6, 0.82, '#823f31')
   // Service frontage along Avenida Las Américas.
   const [retail, walk] = landmark(826, -978, 1.17)
   for (let i = 0; i < 6; i++) {
@@ -14305,6 +14376,1567 @@ function addLandmarkDetails({ T, campus, solid, batch, stage, board, bowl, distr
   prism(lot, 11.5, 11, 10, 0.58, 0.39, 0.52, 0xaa9977)
   board(mall, 'TAXI    •    ORINOKIA', 11.5, 3.3, 12.3, 0, 6.45, 0.93, '#ffc530', '#183044')
   lot.finish()
+}
+
+</script>
+    <script>
+// Map and street cameras share the same landmarks. The numeric key is a
+// stable share URL, independent of translations and search ranking.
+// key, block (when the site owns a facade), eye x/z, aim x/z, walking pitch.
+const streetViews = [
+  [0, 0, 5694, -1564, 5646, -1544, 0.077], // Parque La Llovizna
+  [2, 0, 3597, -1441, 3627, -1429, 0.051], // Parque Cachamay
+  [3, 0, 3014, 176, 2998, 186, 0.022], // Parque Loefling
+  [4, 24068, 6612, -1061, 6608, -1041, 0.092], // Ecomuseo del Caroní
+  [13, 0, -60, 34, -50, 54, 0.044], // Plaza del Hierro
+  [14, 0, -824, 391, -844, 338, 0.02], // Plaza Monumental CVG
+  [15, 24964, 964, -2234, 991, -2254, 0.056], // Centro Cívico
+  [26, 0, -5022, 1883, -5078, 1868, 0.086], // Redoma La Piña (Bauxilum)
+  [28, 0, 3513, -1839, 3714, -1843, 0.05], // CTE Cachamay
+  [29, 0, 2297, 1607, 2263, 1576, 0.112], // Centro Ítalo Venezolano
+  [37, 0, -1332, 478, -1346, 437, 0.1], // Orinokia Mall
+  [38, 25407, -369, 81, -331, 106, 0.113], // C.C. Ciudad Alta Vista I
+  [39, 25408, -581, 355, -648, 318, 0.11], // C.C. Ciudad Alta Vista II
+  [40, 0, 800, -953, 799, -963, 0.282], // C.C. Costa América
+  [41, 25429, -825, -12, -793, 9, 0.216], // Ciudad Traki Alta Vista
+  [42, 320, -4607, 3654, -4614, 3674, 0.13], // C.C. Plaza Atlántico Mall
+  [43, 24230, 725, 1086, 743, 1087, 0.104], // C.C. La Churuata
+  [44, 31, -41, -118, -14, -126, 0.093], // C.C. Mamy
+  [45, 25614, 202, 302, 169, 282, 0.153], // C.C. Naraya
+  [46, 25624, 87, 263, 66, 248, 0.196], // C.C. Babilonia
+  [47, 24212, 1155, -2188, 1167, -2220, 0.149], // C.C. Caroní
+  [49, 25519, 1306, -1293, 1274, -1306, 0.193], // C.C. Torre Loreto
+  [54, 24180, 1249, 793, 1271, 815, 0.061], // Central Santo Tomé III
+  [55, 0, -3018, 2292, -3018, 2274, 0.059], // Mercado de Unare
+  [62, 0, 1999, -112, 2011, -96, 0.34], // UCAB Guayana
+  [63, 24760, -14, 1810, 7, 1750, 0.094], // UNEXPO
+  [70, 24, 842, -139, 869, -94, 0.083], // Parroquia Catedral San Juan Pablo II
+  [75, 0, -700, 130, -798, 113, 0.196], // Hotel Plaza Merú
+  [76, 25102, 4557, -2182, 4577, -2170, 0.081], // Hotel Venetur Orinoco
+  [77, 24641, 974, -2181, 944, -2199, 0.105], // Hotel Rasil
+  [78, 24198, 2064, -2241, 2030, -2198, 0.223], // Hotel Embajador
+  [79, 25702, 151, 196, 175, 107, 0.186], // Torre Caura
+  [80, 25680, 328, 153, 410, 96, 0.188], // Torre Edelca
+  [82, 25752, -1325, 644, -1268, 562, 0.188], // Torre Bell
+  [85, 25729, -306, 401, -373, 379, 0.323], // Torre El Alférez
+  [87, 25439, -571, 47, -496, 60, 0.214], // Torre Empresarial Atlantis
+  [89, 71, -3250, 1088, -3259, 1059, 0.075], // Aeropuerto Internacional Manuel Carlos Piar
+  [90, 55, -1886, 893, -1875, 863, 0.061], // Terminal de Pasajeros de Puerto Ordaz
+  [93, 57, -678, 1222, -663, 1249, 0.106], // Hospital Uyapar
+  [95, 24913, 1730, -1425, 1760, -1474, 0.145], // Clínica Puerto Ordaz
+  [100, 27, 255, 143, 279, 68, 0.157], // Torre Maxys
+  [101, 25630, -164, 253, -120, 201, 0.204], // Torre Nekuima
+  [102, 25488, 31, -115, 76, -179, 0.237], // Torre Guayana
+  [104, 25422, -695, 103, -678, 148, 0.268], // Torre Belear
+  [105, 25728, -417, 263, -395, 334, 0.166], // Torre CEM
+  [106, 25625, 18, 112, 26, 163, 0.131], // Edificio Provincial
+  [107, 25440, -484, 148, -476, 90, 0.261], // Edificio Altamira
+  [108, 25441, -322, 93, -341, 33, 0.183], // Edificio Tamanaco I
+  [109, 43, 102, 379, 171, 418, 0.215], // Edificio Urimán II
+  [110, 28, 439, 239, 438, 167, 0.204], // Edificio Araguaney
+]
+const landmarkLinks = new Map()
+const landmarkPitch = new Map()
+const facadeSites = new Map()
+for (const [key, index, x, z, tx, tz, pitch] of streetViews) {
+  const block = city.blocks[index]
+  // Stop 0 frames the falls. Index 0 in the guide is the separate park entrance.
+  const point =
+    key < 100 ? highlights[key === 0 ? 1 : key] : districtPoint(block, districtModels.get(block))
+  landmarkLinks.set('#pzo-' + key, point)
+  landmarkPitch.set(point[0], pitch)
+  approaches[point[0]] = [x, z, tx, tz]
+  if (index) facadeSites.set(block, key)
+}
+approaches['Aeropuerto PZO'] = approaches['Aeropuerto Internacional Manuel Carlos Piar']
+approaches['Terminal de pasajeros'] = approaches['Terminal de Pasajeros de Puerto Ordaz']
+// Exceptions where the area centroid or the district tour misses the entrance.
+// Center x/z, short-axis extent in metres, azimuth, and camera inclination.
+const landmarkFraming = new Map([
+  ['Salto La Llovizna', [5646, -1544, 178, 1.966, 54]],
+  ['Parque Cachamay', [3627, -1429, 160, -1.96, 51]],
+  ['Plaza Monumental CVG', [-844, 345, 148, 0.345, 36]],
+  ['Plaza del Hierro', [-50, 54, 142, -2.69, 45]],
+  ['Aeropuerto PZO', [-3259, 1058, 192, 0.446, 52]],
+  ['C.C. Costa América', [799, -963, 141, 0.072, 53]],
+  ['CTE Cachamay', [3714, -1843, 296, -1.05, 56]],
+  ['UCAB Guayana', [2020, -91, 158, -2.48, 58]],
+  ['Centro Ítalo Venezolano', [2264, 1578, 165, 0.43, 53]],
+  ['Terminal de pasajeros', [-1878, 864, 163, -0.39, 54]],
+])
+
+landmarkFraming.set(
+  'Aeropuerto Internacional Manuel Carlos Piar',
+  landmarkFraming.get('Aeropuerto PZO')
+)
+landmarkFraming.set(
+  'Terminal de Pasajeros de Puerto Ordaz',
+  landmarkFraming.get('Terminal de pasajeros')
+)
+approaches["Lagar's Restobar"] = approaches['C.C. Costa América']
+
+</script>
+    <script>
+// Street profile heights are estimates from storey counts in the review photos.
+// District buildings use their individual mapped volumes instead.
+const siteHeights = {
+  4: 10,
+  15: 8.1,
+  42: 9.7,
+  43: 9.2,
+  47: 8.7,
+  49: 18,
+  54: 9,
+  63: 15.8,
+  76: 18,
+  77: 34,
+  78: 31,
+  89: 9.75,
+  90: 5.6,
+  93: 18,
+  95: 24,
+}
+const shopArcades = new Set([38, 39, 41, 43, 44, 45, 46, 47, 49, 54, 100, 101, 105, 108])
+
+// Work in metres along one existing footprint edge. Glazing, brick and louvres
+// use the same UV convention and shader as the rest of the district. Recesses
+// and overhangs go in the tile's existing buffer, with no per-window objects.
+function drawElevation(id, mesh, at, width, base, top, levels, street) {
+  const h = top - base
+  const chalk = 0xe4dfd4,
+    shadow = 0x24303a,
+    pewter = 0x889096,
+    concrete = 0xb4a99b,
+    steel = 0x666a6e
+  const panel = (l, r, b, t, c, f = 0, material = 0, n = 1, m = 1) => {
+    if (r <= l || b >= t) return
+    const q = [at(l, b, f), at(r, b, f), at(r, t, f), at(l, t, f)]
+    if (!material) mesh.quad(...q, c)
+    else uvQuad(mesh, ...q, c, -256 * material - 0.01, 0.002, -Math.min(n, 254) + 0.02, m - 0.004)
+  }
+  const field = (color, material = 0, count = Math.round(width / 3.4), rows = levels) =>
+    panel(0, width, base, top, color, 0, material, Math.max(count, 1), Math.max(rows, 1))
+  const ribbon = (b, t, color, depth = 0.08, mat = 0, n = 1, m = 1) =>
+    panel(0, width, Math.max(b, base), Math.min(t, top), color, depth, mat, n, m)
+  const shelf = (y, thickness, depth, color) => {
+    if (y < base || y + thickness > top + 0.01) return
+    ribbon(y, y + thickness, color, depth)
+    if (!street) return
+    for (const k of [y, y + thickness])
+      mesh.quad(at(0, k), at(width, k), at(width, k, depth), at(0, k, depth), k === y ? steel : chalk)
+  }
+  const pier = (x, w, b, t, c, depth = 0.18) => {
+    const l = Math.max(x - w / 2, 0),
+      r = Math.min(x + w / 2, width)
+    if (l >= r || b >= t) return
+    panel(l, r, b, t, c, depth)
+    if (street && depth > 0.15)
+      for (const u of [l, r]) mesh.quad(at(u, b), at(u, b, depth), at(u, t, depth), at(u, t), c)
+  }
+  const ribs = (pitch, w, c, d = 0.25, offset = 0) => {
+    if (width < w) return
+    const n = Math.max(1, Math.round(width / pitch))
+    for (let j = 0; j <= n; j++) pier(((j + offset) * width) / n, w, base, top, c, d)
+  }
+  const glass = (color, n = levels) => field(color, 3, Math.round(width / 1.64), n)
+  const bands = (color, windows, stories, ratio = 0.47, lip = 0.36) => {
+    field(color)
+    for (let i = 0; i < stories; i++) {
+      const step = h / stories,
+        y = base + i * step
+      ribbon(y + 0.17 * step, y + (0.17 + ratio) * step, windows, 0.068, 3, Math.ceil(width / 1.56))
+      shelf(y + 0.09 * step, 0.08 * step, lip, color)
+    }
+  }
+  const edges = (w, c, d) => {
+    pier(0, 2 * w, base, top, c, d)
+    pier(width, 2 * w, base, top, c, d)
+  }
+  const middle = (w, c, d) => pier(width / 2, w, base, top, c, d)
+  const cap = (c, depth = 0.32) => shelf(top - 0.33, 0.33, depth, c)
+  const midrise = (c, g, p, count) => {
+    bands(c, g, count, 0.53)
+    ribs(p, 0.34, c)
+    cap(chalk)
+  }
+  if (width < 1.25 || h < 0.9) {
+    field(id === 38 || id === 39 ? 0xa3634c : concrete)
+    return
+  }
+  switch (id) {
+    case 38: {
+      // Facing brick, long open parking decks, inset stair cores.
+      if (base >= 13) {
+        field(0xd9d5cf, 4)
+        break
+      }
+      field(0xb06952, 2, Math.ceil(width / 3))
+      const count = Math.max(1, Math.round(h / 4.5))
+      for (let i = 0; i < count; i++) {
+        const step = h / count,
+          y = base + i * step
+        ribbon(y + step * 0.34, y + step * 0.9, 0x232026, 0.086)
+        if (street) ribbon(y + step * 0.34, y + step * 0.39, steel, 0.22)
+        shelf(y + 0.09, 0.16, 0.33, 0xbc8066)
+      }
+      ribs(10, 0.48, 0xa3634c, 0.4)
+      cap(concrete)
+      break
+    }
+    case 39: {
+      // The arcade is built into the long, white middle storey.
+      if (base >= 15) {
+        field(0xdedcd7, 4)
+        break
+      }
+      field(0xae6045)
+      if (base > 1) {
+        const mid = base + 0.46 * h
+        ribbon(base, mid, chalk)
+        const count = Math.ceil(width / 3.32)
+        for (let i = 0; i < count; i++) {
+          const u = ((i + 0.5) * width) / count,
+            r = (width / count) * 0.418,
+            y = mid - h * 0.16
+          panel(u - r, u + r, base + 0.65, y, shadow, 0.13)
+          for (let j = 0; j < 6; j++) {
+            const p = (k) =>
+              at(u + r * cos((k * Math.PI) / 6), y + 0.57 * sin((k * Math.PI) / 6), 0.13)
+            mesh.tri(at(u, y, 0.13), p(j), p(j + 1), shadow)
+          }
+        }
+        shelf(mid, 0.18, 0.55, concrete)
+        ribbon(mid + 0.9, top - 0.24, 0x2a2324)
+        ribs(12, 0.3, chalk, 0.26)
+      }
+      cap(chalk)
+      break
+    }
+    case 41: // Traki's tall ivory portals surrounding dark recessed walls.
+      field(0xe8e4d8, 4, Math.ceil(width / 12))
+      if (h > 14) {
+        const n = Math.ceil(width / 36)
+        for (let k = 0; k < n; k++) {
+          const x = ((k + 0.5) * width) / n,
+            w = (width / n) * 0.21
+          panel(x - w, x + w, base, top - 0.4, 0x37576a, 0.1, 3, Math.ceil(w), Math.ceil(h / 2.3))
+          for (const s of [-1, 1]) pier(x + s * w, 1.65, base, top, 0xfff9ef, 1.35)
+          panel(x - w, x + w, top - 2.3, top, chalk, 1.35)
+        }
+      }
+      break
+    case 44: // Mamy's exposed gallery with yellow uprights and stacked railings.
+      glass(0x384451, 3)
+      for (let i = 0; i < 3; i++) {
+        const y = base + (i * h) / 3
+        shelf(y + 0.12, 0.3, 1.48, 0xfff2dc)
+        if (street)
+          for (let j = 0; j < 4; j++) ribbon(y + 0.59 + j * 0.21, y + 0.66 + j * 0.21, 0xada69d, 1.46)
+      }
+      ribs(7, 0.31, 0xe1b53f, 1.32)
+      cap(0x215179, 1.45)
+      break
+    case 45:
+      bands(0xbdbab0, 0x27282e, Math.max(1, Math.round(h / 4)), 0.4)
+      ribs(8, 0.28, 0xd3cdbf, 0.45)
+      edges(0.51, chalk, 0.49)
+      break
+    case 46:
+      if (base >= 10) {
+        field(0x938475, 4)
+        ribs(5, 0.34, concrete)
+        break
+      }
+      glass(0x487a90, 5)
+      shelf(base + 3.24, 0.62, 1.35, concrete)
+      edges(0.53, concrete, 0.62)
+      cap(chalk)
+      break
+    case 70: // Incomplete cathedral shell, exposed concrete and vertical rods.
+      field(0x58483f)
+      ribbon(base, base + 2.8, 0x221d1e)
+      ribbon(base + 3, top, 0x958679, 0.055, 4, Math.ceil(width / 5))
+      ribs(4, 0.47, concrete, 0.43)
+      shelf(base + 2.9, 0.36, 0.61, concrete)
+      break
+    case 79: // Caura's separate stepped volumes share a chocolate brown skin.
+      if (top <= 11) {
+        bands(0xd2cfc4, 0x34414a, Math.ceil(h / 4.6))
+        break
+      }
+      field(0x846754, 1, Math.ceil(width / 3.1))
+      if (width > 7) {
+        edges(0.74, 0x705140, 0.46)
+        middle(0.33, 0x58463a, 0.27)
+      }
+      cap(0x665042)
+      break
+    case 80:
+      glass(0x263337)
+      ribs(width > 13 ? 5.8 : 2, 0.58, 0x837367, 0.66)
+      edges(0.78, 0x6e5e55, 0.72)
+      if (top > 34) ribbon(top - 2.8, top, 0xada79b, 0.78)
+      break
+    case 82: {
+      // Bell: full-height cobalt glazing cut by white asymmetric fins.
+      glass(0x163570, Math.max(1, Math.round(h / 1.7)))
+      edges(Math.min(1.64, width * 0.14), 0xf6f4ed, 0.46)
+      if (width > 9) {
+        pier(width * 0.31, width * 0.092, base, top, chalk, 0.52)
+        pier(width * 0.66, width * 0.19, base, top, 0xf4f1ea, 0.61)
+        panel(0.64 * width, 0.66 * width, base, top, 0x24437c, 0.64)
+      }
+      cap(chalk, 0.6)
+      break
+    }
+    case 85:
+      if (top < 13) {
+        bands(chalk, shadow, 2)
+        break
+      }
+      if (width < 5) {
+        field(0x9c7360)
+        break
+      }
+      field(0xb58a70, 1, Math.ceil(width / 3.3))
+      edges(width * 0.18, 0xe1c6a0, 0.64)
+      middle(width * 0.18, 0xdec59d, 0.43)
+      if (top >= 59) ribbon(top - 4, top, 0x805941, 0.78)
+      break
+    case 87:
+      if (top <= 11) {
+        bands(0xe5dfce, 0x367683, 2, 0.71)
+        break
+      }
+      field(0xe3dfd5)
+      panel(width * 0.37, width * 0.63, base, top, 0x2a3e5b, 0.07, 3, 2, levels)
+      if (width > 8)
+        for (let i = 1; i < levels; i++) {
+          const y = base + (i * h) / levels
+          for (const x of [0, width]) pier(x, 4, y, y + 0.23, chalk, 1.18)
+          panel(width * 0.34, width * 0.66, y, y + 0.47, 0xb0ada7, 0.28)
+        }
+      edges(0.48, 0xfaf6ec, 0.51)
+      break
+
+    case 100: // Maxys
+      bands(0xb46a58, 0x3d4d51, Math.max(1, Math.round(h / 4.1)), 0.38, 0.18)
+      edges(1.18, 0xbd7365, 0.38)
+      if (width > 20) middle(2.2, 0xa6584e, 0.41)
+      break
+    case 101: // Nekuima
+      field(0xe2ded1, 1, Math.ceil(width / 2.87))
+      edges(0.46, 0xc9bfb1, 0.41)
+      cap(chalk)
+      if (top <= 6) ribbon(top - 1.4, top, 0x9a4037, 0.28)
+      break
+    case 102: // Guayana
+      field(0x9c927c, 1)
+      if (width < 4) middle(width * 0.52, 0xbbad94, 0.22)
+      else {
+        ribs(4.7, 0.5, 0xc2b496, 0.42)
+        edges(0.43, 0xd2c4aa, 0.44)
+      }
+      if (top > 41) ribbon(top - 1.2, top, 0x544b43, 0.52)
+      break
+    case 104: // Belear
+      if (top <= 11.1) {
+        glass(0x627e98, 6)
+        cap(concrete)
+        break
+      }
+      bands(0xaaa39b, 0x313642, levels, 0.52, 0.45)
+      middle(Math.min(width * 0.2, 3.7), 0x657e9c, 0.62)
+      edges(0.45, chalk, 0.57)
+      break
+    case 105: // CEM
+      bands(0xd6cdc3, 0x42617b, levels, 0.61)
+      edges(0.93, 0xe3dacf, 0.65)
+      middle(0.21, 0x787474, 0.31)
+      break
+    case 106: // Provincial
+      glass(0x82a2a8, 9)
+      edges(0.36, 0xa69785, 0.35)
+      if (width < 6) middle(0.41, 0x343d3f, 0.48)
+      break
+    case 107: // Altamira
+      if (top <= 10) {
+        glass(0x316d69, 4)
+        break
+      }
+      field(0xf4e5cc, 1)
+      if (width > 6) {
+        middle(width * 0.17, 0x38867d, 0.25)
+        for (const k of [0.24, 0.76]) pier(width * k, 0.74, base, top, 0xfbedd6, 0.26)
+      }
+      edges(0.74, chalk, 0.28)
+      break
+    case 108: // Tamanaco
+      field(0xe6d9c4, 1)
+      middle(width * 0.24, 0xb99181, 0.19)
+      edges(0.43, 0xf0e4d0, 0.26)
+      if (top <= 9) midrise(0xe8dcd0, 0x373b45, 7, 2)
+      break
+    case 109: // Urimán
+      if (width < 3.4) field(0xd3c8b7)
+      else bands(0xbba592, 0x343538, levels, 0.51)
+      edges(0.23, 0xe0d6c5, 0.35)
+      break
+    case 110: // Araguaney
+      field(0xcfbe9d, 1, Math.round(width / 2.6))
+      if (width >= 6) ribs(4, 0.36, 0xe9dabc, 0.55)
+      cap(0x695844)
+      break
+    case 4:
+      field(0x9c4239, 4, Math.ceil(width / 12))
+      cap(concrete)
+      break
+    case 15:
+      midrise(0xd2b88d, 0x484444, 6.2, 2)
+      break
+    case 42: {
+      field(0xe5be78)
+      const n = Math.ceil(width / 9),
+        w = width / n
+      for (let i = 0; i < n; i++) {
+        const x = w * (i + 0.5),
+          r = w * 0.39
+        panel(x - r, x + r, base, top - 3.9, 0xeee2d5, 0.11)
+        for (let j = 0; j < 12; j++) {
+          const arch = (k) =>
+            at(x + r * cos((k * Math.PI) / 12), top - 3.91 + 2.87 * sin((k * Math.PI) / 12), 0.11)
+          mesh.tri(at(x, top - 3.91, 0.11), arch(j), arch(j + 1), 0xeee2d5)
+        }
+        for (const y of [top - 6.4, top - 3.82]) {
+          const n = y === top - 6.4 ? 2 : 1,
+            p = r / (1 + n * 0.43)
+          for (let k = 0; k < n; k++) {
+            const u = x + (k - (n - 1) / 2) * 2 * p
+            pier(u, 2 * p, y - 0.76, y + 0.08, 0x298871, 0.75)
+            pier(u, p * 1.44, y, y + 0.21, 0x33806d, 0.75)
+            mesh.tri(
+              at(u - 0.64 * p, y + 0.2, 0.75),
+              at(u + 0.64 * p, y + 0.2, 0.75),
+              at(u, y + 1.04, 0.75),
+              0x339575
+            )
+            mesh.quad(
+              at(u - p, y - 0.76, 0.11),
+              at(u - p, y - 0.76, 0.75),
+              at(u + p, y - 0.76, 0.75),
+              at(u + p, y - 0.76, 0.11),
+              0x215544
+            )
+          }
+        }
+        pier(i * w, 0.09, base, top, concrete, 0.29)
+        pier(x, 0.19, top - 1.38, top - 1.22, shadow, 0.42)
+      }
+      cap(steel)
+      break
+    }
+    case 43: // Corrugated grilles over the open shop gallery.
+      field(0xbcb0a2, 4, Math.ceil(width / 3.4))
+      ribbon(base, base + 3.2, shadow)
+      ribbon(top - 4.5, top - 2.4, 0x394153, 0.12, 3, Math.ceil(width / 1.7))
+      if (street)
+        for (let u = 0.12; u < width; u += 0.36)
+          panel(u, u + 0.026, top - 4.5, top - 2.4, chalk, 0.17)
+      shelf(base + 3.2, 0.24, 2, concrete)
+      break
+    case 47:
+      midrise(0xc3967c, 0x495961, 6, 2)
+      shelf(base + 3.2, 0.56, 1.3, 0xa26045)
+      break
+    case 49:
+      glass(0x454d52, 6)
+      if (width > 11) {
+        edges(width * 0.17, 0xd9c7a6, 0.47)
+        middle(0.32, 0x967561, 0.35)
+      } else if (width < 5) field(0xd7c5a9)
+      cap(0xd9c9b3)
+      break
+    case 54:
+      field(0xe0d9c4)
+      ribbon(base, base + 3.6, 0x25343b, 0.12, 3, Math.ceil(width / 1.7))
+      ribbon(base + 3.6, top - 1.7, 0x394249, 0.19, 3, Math.ceil(width / 1.4))
+      shelf(top - 1.7, 1.7, 1.05, chalk)
+      break
+    case 63:
+      glass(0x463d38, 4)
+      ribs(1.12, 0.24, 0x9d4737, 0.4)
+      for (let i = 1; i <= 4; i++) shelf(base + ((h - 0.36) * i) / 4, 0.34, 0.59, 0xbebcb0)
+      edges(0.74, concrete, 0.66)
+      break
+    case 76:
+      field(0xf0ece1, 1, Math.round(width / 3.2), 5)
+      ribs(4, 0.35, chalk, 0.33)
+      cap(chalk)
+      break
+    case 77:
+      field(0xf2f0e7, 1, Math.ceil(width / 3.25), 9)
+      ribbon(base, base + 4.8, 0x564c40, 0.16, 3, Math.ceil(width / 1.45), 2)
+      shelf(base + 4.8, 0.6, 0.85, chalk)
+      cap(chalk)
+      break
+    case 78:
+      glass(0x195b77, 13)
+      for (const [x, w, c] of [
+        [0.16, 0.26, 0x9e3e43],
+        [0.4, 0.16, 0xeab577],
+        [0.72, 0.23, 0xa5444c],
+        [0.92, 0.13, 0xd7a066],
+      ]) {
+        panel((x - w / 2) * width, (x + w / 2) * width, base + 3, top - 0.62, c, 0.22, 4, 2, 12)
+      }
+      cap(0x955852)
+      break
+    case 89:
+      glass(0x272b34, 5)
+      ribbon(top - 3.2, top, 0xd5a750, 0.16)
+      break
+    case 90:
+      field(0x504c44)
+      ribs(5, 0.42, concrete, 0.42)
+      break
+    case 93:
+      bands(0xb8a078, 0x49515a, 5, 0.66, 0.24)
+      ribs(1.76, 0.12, 0xe5dcc9, 0.51)
+      cap(concrete)
+      break
+    case 95:
+      bands(0xaca9a4, 0x252934, 7, 0.51, 0.35)
+      cap(0xc1bcb7)
+      break
+    default:
+      field(concrete, 1)
+  }
+}
+
+</script>
+    <script>
+// One set of buffers per site for both the walking and aerial cameras.
+// Local +z points out from the front elevation. The only new texture used by
+// signs is one atlas shared by all sites. All lettering is drawn at startup.
+function landmarkTools({ T, campus, batch, solid, districts, texture, foliage }) {
+  const labels = [],
+    jobs = []
+  const signs = new T.MeshBasicMaterial({ side: T.DoubleSide, alphaTest: 0.47, vertexColors: true })
+  const water = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
+  water.map = texture(128, 128, (c) => {
+    c.fillStyle = '#cddde3'
+    c.fillRect(0, 0, 128, 128)
+    for (let n = 0; n < 680; n++) {
+      c.fillStyle = ['#fcfffe', '#ffffff', '#a2bbc3', '#eff3ee'][n % 4]
+      const y = (n * 23.34) % 128
+      for (const dy of [y, y - 128]) c.fillRect(64 + 63 * sin(n * 8.1), dy, 1 + (n % 3), 3 + (n % 13))
+    }
+  })
+  water.map.wrapS = water.map.wrapT = T.RepeatWrapping
+  // Two transparent batches for windblown spray, one per waterfall.
+  const mist = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })
+  mist.forceSinglePass = true
+  mist.map = texture(128, 128, (c) => {
+    const rand = (n) => 0.5 + 0.5 * sin(n * 57 + 8 * sin(n))
+    for (let i = 0; i < 155; i++) {
+      const x = 64 + (rand(i) - 0.5) * 87,
+        y = 64 + (rand(i * 1.9) - 0.5) * 72
+      const radius = 10 + rand(i * 0.13) * 12
+      const g = c.createRadialGradient(x, y, 0, x, y, radius)
+      g.addColorStop(0, 'rgba(234,242,248,.18)')
+      g.addColorStop(1, 'rgba(239,248,255,0)')
+      c.fillStyle = g
+      c.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+    }
+  })
+  function site(id, x, z, yaw = 0, radius = 64) {
+    const g = campus(x, z)
+    g.name = landmarkLinks.get('#pzo-' + id)[0]
+    g.rotation.y = yaw
+    g.userData.siteRadius = radius
+    districts.push(g)
+    const d = batch(g, solid),
+      paint = batch(g, signs),
+      trees = batch(g, foliage),
+      flow = batch(g, water),
+      spray = batch(g, mist)
+    jobs.push(() => {
+      d.finish()
+      for (const mesh of [paint.finish(), trees.finish()]) if (mesh) mesh.userData.closeDetail = true
+      spray.finish()
+      const plume = flow.finish()
+      if (plume) plume.userData.cascade = true
+    })
+    function box(x, z, w, l, b, t, c, roof = c, a = 0) {
+      prism(d, x, z, w, l, b, t, c, roof, a)
+    }
+    function flat(x, z, w, l, y, c) {
+      d.quad(
+        [x - w / 2, y, z - l / 2],
+        [x + w / 2, y, z - l / 2],
+        [x + w / 2, y, z + l / 2],
+        [x - w / 2, y, z + l / 2],
+        c
+      )
+    }
+    function face(x, z, w, b, t, c) {
+      d.quad([x - w / 2, b, z], [x + w / 2, b, z], [x + w / 2, t, z], [x - w / 2, t, z], c)
+    }
+    function windows(x, z, w, b, t, c, cols, rows) {
+      uvQuad(
+        d,
+        [x - w / 2, b, z],
+        [x + w / 2, b, z],
+        [x + w / 2, t, z],
+        [x - w / 2, t, z],
+        c,
+        -768.01,
+        0.003,
+        -cols + 0.02,
+        rows - 0.006
+      )
+    }
+    function band(x, z, r, b, R, t, c, n = 20) {
+      const p = (i, h, a) => [x + sin((i * TAU) / n) * a, h, z + cos((i * TAU) / n) * a]
+      for (let i = 0; i < n; i++) {
+        if (!R) d.tri(p(i, b, r), p(i + 1, b, r), [x, t, z], c)
+        else d.quad(p(i, b, r), p(i + 1, b, r), p(i + 1, t, R), p(i, t, R), c)
+      }
+    }
+    function bar(a, b, r, c) {
+      const [x, y, z] = a,
+        [u, v, w] = b
+      const l = hyp(u - x, w - z)
+      const dx = l ? ((w - z) * r) / l : r,
+        dz = l ? ((x - u) * r) / l : 0
+      d.quad([x - dx, y, z - dz], [x + dx, y, z + dz], [u + dx, v, w + dz], [u - dx, v, w - dz], c)
+      d.quad([x, y - r, z - r], [x, y + r, z + r], [u, v + r, w + r], [u, v - r, w - r], c)
+    }
+    function label(text, x, y, z, w, h, bg, fg = '#fff', font = 'bold', glow = false) {
+      const i = labels.push({ text, bg, fg, font, glow }) - 1
+      if (i >= 32) throw Error('Frontage atlas full')
+      uvQuad(
+        paint,
+        [x - w / 2, y - h / 2, z],
+        [x + w / 2, y - h / 2, z],
+        [x + w / 2, y + h / 2, z],
+        [x - w / 2, y + h / 2, z],
+        0xffffff,
+        (i % 2) * 0.5 + 0.002,
+        1 - (1 + Math.floor(i / 2)) / 16 + 0.002,
+        0.496,
+        0.0585
+      )
+    }
+    function tree(x, z, h, palm = false) {
+      plant(trees, x, z, h, palm, sin(x * 7 + z) * 0.6)
+    }
+    return { d, flow, spray, box, flat, face, windows, band, bar, label, tree }
+  }
+  function finish() {
+    signs.map = texture(1024, 1024, (c) => {
+      labels.forEach(({ text, bg, fg, font, glow }, i) => {
+        c.save()
+        c.translate(512 * (i % 2), 64 * Math.floor(i / 2))
+        c.beginPath()
+        c.rect(2, 2, 508, 60)
+        c.clip()
+        if (bg) {
+          c.fillStyle = bg
+          c.fillRect(0, 0, 512, 64)
+        }
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.font = font + ' 45px Arial'
+        c.translate(256, 0)
+        c.scale(Math.min(3, 468 / c.measureText(text).width), 1)
+        c.translate(-256, 0)
+        if (glow) {
+          c.shadowColor = 'white'
+          c.shadowBlur = 9
+          c.strokeStyle = '#fff'
+          c.lineWidth = 4
+          c.strokeText(text, 256, 34, 488)
+        }
+        c.fillStyle = fg
+        c.fillText(text, 256, 34, 488)
+        c.restore()
+      })
+    })
+    jobs.forEach((fn) => fn())
+  }
+  return { site, finish }
+}
+
+function buildPublicSpaces({ site }) {
+  // A sheet over a lip follows a parabolic cross section. V follows the
+  // arc length, so flowing foam accelerates toward the plunge pool.
+  function falls(id, x, z, yaw, span, rise) {
+    const { d, flow, spray, tree, flat } = site(id, x, z, yaw, 128)
+    const noise = (i) => 0.5 + 0.5 * sin(i * 37.61 + sin(i * 4.3) * 11)
+    function rock(x, z, size, h, seed) {
+      const p = (i, f) => [
+        x + cos((i * TAU) / 7) * size * f,
+        h * (1 - f * 0.68 + 0.11 * sin(seed + i * 4)),
+        z + sin((i * TAU) / 7) * size * f * 0.75,
+      ]
+      for (let i = 0; i < 7; i++) {
+        const a = p(i, 1),
+          b = p(i + 1, 1),
+          c = p(i, 0.54),
+          e = p(i + 1, 0.54)
+        d.quad([a[0], -0.3, a[2]], [b[0], -0.3, b[2]], b, a, 0x332e29)
+        d.quad(a, b, e, c, [0x423832, 0x625950, 0x50463c][(i + seed) % 3])
+        d.tri(c, e, [x, h, z], 0x5a4c40)
+      }
+    }
+    const isWide = id === 0
+    flat(0, -6, span + 17, 38, 0.068, 0x305059)
+    // A dark, broken lip and downstream shoals give the rapids a scale.
+    if (!isWide) {
+      // The landing is on a mapped bank. Extend the shallow pool to the
+      // boulders and keep the path behind the camera dry.
+      flat(0, 13, 48, 26, 0.094, 0x304b58)
+      for (let j = 0; j < 92; j++)
+        flat(
+          41 * (noise(j) - 0.5),
+          12 + noise(j * 7) * 13,
+          noise(j * 12) * 1.93,
+          0.061,
+          0.098,
+          0x738f9a
+        )
+    }
+    for (let i = 0; i < 23; i++) {
+      const side = i % 2 === 0 ? 1 : -1
+      const u = side * (6 + noise(4 * i) * 14)
+      rock(
+        u,
+        (isWide ? 28 : 16) + noise(i) * 7,
+        1.3 + noise(i + 1) * 1.6,
+        0.28 + noise(i + 0.6) * 0.85,
+        i
+      )
+    }
+    for (let j = 0; j < 31; j++) {
+      const x = (j / 31 - 0.5) * span,
+        z = (isWide ? 11 : 9) + 4 * noise(j)
+      const h = rise * (0.18 + 0.74 * noise(7 * j)),
+        r = 3 + 3 * noise(j * 4)
+      spray.quad([x - r, -h * 0.56, z], [x + r, -h * 0.56, z], [x + r, h, z], [x - r, h, z], 0xeef8ff)
+      spray.quad(
+        [x - r, 0.16, z - r],
+        [x + r, 0.16, z - r],
+        [x + r, 0.16, z + r],
+        [x - r, 0.16, z + r],
+        0xdbe7ec
+      )
+    }
+    for (let i = 0; i < 90; i++) {
+      const u = (i / 90 - 0.5) * span,
+        l = span / 90
+      const h = rise * (0.97 + 0.055 * sin(i * 0.16) + 0.04 * noise(i)),
+        start = 2.3 * sin(i * 0.23) + noise(i) * 0.91
+      rock(u, start, l * 1.63, h * 1.09, i)
+      if ((!isWide && (i % 27 < 6 || i > 81)) || i < 3 || i > 86) {
+        rock(u, start + 1, l * 2, h * 1.26, i)
+        continue
+      }
+      const drop = (k, j) => [
+        u + (j - 0.28) * l * (1 + k * 0.032) + 0.24 * sin(i + k),
+        h * (1 - (k / 6) ** 2) + 0.18 + 0.21 * sin(k * 5 + i),
+        start + k * h * ((isWide ? 0.11 : 0.26) + 0.077 * noise(i * 0.33)),
+      ]
+      if (i % 4 === 0) rock(u, 3.19 + noise(i * 0.13) * 5, l * 1.45, h * (isWide ? 0.48 : 0.81), i)
+      for (let k = 0; k < 6; k++) {
+        const v = (t) => ((t * 0.048 + t * t * 0.012) * h) / 6 + noise(i)
+        uvQuad(
+          flow,
+          drop(k, 0),
+          drop(k, 1.32),
+          drop(k + 1, 1.32),
+          drop(k + 1, 0),
+          k < 2
+            ? 0x84999d
+            : [0xf4f7fc, 0xa2adb7, 0xb9c8cd, 0xffffff, 0xe7e9eb, 0x889aad][
+                Math.floor(noise(i * 0.7) * 5.99)
+              ],
+          noise(i),
+          v(k),
+          0.14,
+          v(k + 1) - v(k)
+        )
+      }
+      for (let j = 0; j < 5; j++) {
+        const r = noise(i * 5 + j),
+          z = start + h * ((isWide ? 0.91 : 1.6) + r * 0.89)
+        flat(
+          u,
+          z,
+          l * (1.4 + r),
+          0.23 + noise(j) * 0.42,
+          0.13 + j * 0.012,
+          j % 2 ? 0xe1ece9 : 0x96b9c2
+        )
+        flow.tri(
+          [u - l, 0.1, z],
+          [u + l, 0.1, z],
+          [u, 0.23 + noise(i + j) * 0.47, z - 0.7],
+          0xdce7e5,
+          [0, 0],
+          [0.45, 0],
+          [0.24, 0.4]
+        )
+      }
+    }
+    for (let j = 0; j < 91; j++) {
+      const x = (noise(j * 0.72) - 0.5) * (isWide ? 63 : 35)
+      const z = (isWide ? 19 : 13) + noise(j * 0.81) * (isWide ? 20 : 12)
+      flat(
+        x,
+        z,
+        0.26 + noise(j * 1.86) * 3.14,
+        0.036 + (j % 3) * 0.04,
+        0.162 + j * 0.0003,
+        j % 4 === 0 ? 0xdee5dd : 0x74949e
+      )
+      if (isWide && x < -9) rock(x, z, 1.14 + noise(j) * 2, 0.43 + noise(j * 17) * 1.41, j)
+    }
+    for (let i = 0; i < 37; i++) {
+      const u = span * (i / 36 - 0.5)
+      rock(u, -9, 5, rise * (1 + noise(i) * 0.6), i)
+      tree(u, -11 - noise(i) * 7, rise + 4 + 6 * noise(i * 7))
+      if (i % 5 === 0) rock(u, 8 + noise(i) * 8, 2.84, 1.53, i)
+    }
+    for (const side of [-1, 1])
+      for (let i = 0; i < 19; i++) {
+        const u = side * (span * 0.49 + noise(i) * 9),
+          z = i * 1.85 - 9
+        rock(u, z, 4, 2 + noise(i) * 4, i)
+        tree(u, z, 9 + 9 * noise(i * 3))
+      }
+  }
+  falls(0, 5646, -1544, 1.966, 97, 8.2)
+  falls(2, 3627, -1429, -1.96, 71, 4.6)
+  {
+    const { tree, bar, d, box, label } = site(3, 2998, 186, 2.16)
+    // Loefling's overgrown wire enclosures.
+    for (let i = -12; i <= 12; i++) {
+      const x = i * 2.8
+      d.pole(x, 0, 0, 0.055, 3.48, 0x746d51)
+      bar([x, 3.46, 0], [x, 4.25, 0.68], 0.045, 0x827564)
+      tree(x, -6, 10 + 4 * cos(i * 6.8))
+      tree(x, 1.3 + sin(i * 7), 1.8 + 0.6 * sin(i))
+      tree(x, 6, 1 + cos(i * 5) * 0.5)
+      for (let j = 0; j < 4; j++) {
+        bar([x + j * 0.7, 0.12, 0], [x + (j + 1) * 0.7, 3.46, 0], 0.012, 0x787969)
+        bar([x + j * 0.7, 3.46, 0], [x + (j + 1) * 0.7, 0.12, 0], 0.012, 0x787969)
+      }
+    }
+    for (let j = 0; j < 3; j++)
+      box(0, 0.31 * j, 67.2, 0.043, 3.41 + 0.36 * j, 3.46 + 0.36 * j, 0x8e8a7e)
+    for (const x of [-12, -8, 9, 13]) tree(x, 7, 17)
+    for (let i = -12; i <= 12; i++) {
+      box(i * 2.8, 0, 0.09, 0.093, 0, 3.55, 0x907f65)
+      for (let j = 1; j < 11; j++) box(i * 2.8, 0, 2.8, 0.034, j * 0.28, j * 0.28 + 0.024, 0x997f67)
+    }
+    label('PARQUE LOEFLING', 0, 2.8, 0.1, 4, 0.88, '#dad7c9', '#422d1c')
+  }
+  {
+    const { d, box, face, label, flat, windows } = site(4, 6607.5, -1037.35, 2.929)
+    flat(0, 10, 53, 23, 0.075, 0xab9780)
+    for (let i = -7; i <= 7; i++) flat(i * 3, 10, 0.065, 23, 0.081, 0x766759)
+    box(0, 1.27, 38, 2.5, 0, 10.5, 0x963931)
+    box(0, 2.4, 16, 1.4, 0, 4.3, 0x342f31)
+    windows(0, 3.12, 14, 0, 3.9, 0x253135, 9, 2)
+    box(0, 3.26, 17, 3.12, 4.05, 4.29, 0x827568)
+    face(0, 2.56, 4.2, 4.25, 10.6, 0x221e1b)
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 5; i++) box(s * (2.5 + i * 3.46), 2.57, 0.065, 0.08, 4.33, 10.5, 0xae6755)
+      box(s * 2.14, 2.64, 0.85, 0.3, 4.3, 10, 0xe3ded1)
+      box(s * 12, 3.82, 14, 0.33, 0, 0.91, 0xb3a389)
+    }
+    box(0, 8.8, 39, 0.49, 0, 1.04, 0xb7aa99)
+    label('ECOMUSEO   DEL   CARONÍ', 3, 0.61, 9.08, 15, 1, null, '#554838', '500')
+  }
+
+  {
+    const { d, box, flat, tree, band } = site(13, -50, 54, -2.69, 56)
+    flat(0, 0, 45, 40, 0.075, 0xc89c7f)
+    for (const s of [-1, 1]) {
+      box(s * 5, 9, 4.85, 2.72, 0.1, 0.36, 0x814333, 0x6a813e)
+      for (let j = -8; j < 8; j++)
+        box(
+          s * 5 + j * 0.27,
+          9 + sin(j) * 0.78,
+          0.27,
+          0.31,
+          0.36,
+          0.6,
+          [0x7f3648, 0x924997, 0x658328][(j + 9) % 3]
+        )
+    }
+    for (let i = -12; i <= 12; i++) flat(i * 1.75, 0, 0.048, 40, 0.081, 0xa48066)
+    for (const x of [-15, 15])
+      for (let k = -2; k <= 2; k++) {
+        const z = k * 7.4
+        box(x, z, 5.3, 4.8, 0.08, 0.37, 0x8a634e, 0x608148)
+        tree(x, z, 10.6 + 1.3 * k, k % 2 === 0)
+        for (let j = 0; j < 3; j++) box(x * 0.764, z + 0.16 * j, 2.43, 0.14, 0.36, 0.53, 0x95573a)
+        for (const s of [-1, 1]) box(x * 0.764 + s, z + 0.14, 0.085, 0.57, 0.08, 0.43, 0x363132)
+      }
+    band(0, -3, 7, 0.1, 6, 0.45, 0xbfa386, 32)
+    band(0, -3, 6, 0.45, 0, 0.45, 0x98785c, 32)
+    const star = (x, z, r) => {
+      box(x, z, 2 * r, 1.29 * r, 0.09, 0.34, 0x846957, 0x674837)
+      for (let i = 0; i < 15; i++) {
+        const h = 0.44 + 0.13 * cos(i * 2.96)
+        band(
+          x + r * 0.67 * cos(i * 2),
+          z + r * 0.4 * sin(i * 2),
+          r * 0.21,
+          0.29,
+          0,
+          h + 0.37,
+          0x857259,
+          6
+        )
+      }
+      for (const s of [-1, 1]) d.pole(x + s * r * 0.54, 0.3, z, 0.042, r, 0x9c9da0)
+      const point = (i) => [
+        x + r * (i % 2 ? 0.43 : 1) * sin((i * Math.PI) / 5),
+        r * 1.06 + 0.5 + r * (i % 2 ? 0.43 : 1) * cos((i * Math.PI) / 5),
+        z,
+      ]
+      for (let i = 0; i < 10; i++) {
+        const a = point(i),
+          b = point(i + 1)
+        for (const s of [-1, 1])
+          d.tri(
+            a,
+            b,
+            [x, r * 1.06 + 0.5, z + s * 0.34 * r],
+            [0xb3bfca, 0xe6ebf2, 0x8c9ba6, 0xcad5dd][i % 4]
+          )
+      }
+    }
+    star(0, 9, 2.85)
+    for (let j = 0; j < 6; j++) star(9 * cos((j * TAU) / 6), -4 + 6 * sin((j * TAU) / 6), 1.2)
+  }
+  {
+    const { d, box, band, tree, flat, label } = site(14, -844, 338, 0.345, 85)
+    flat(0, 37, 12, 53, 0.119, 0xdbc8b8)
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 8; j++) tree(s * 9.8, 20 + j * 5.33, 9.6 + (j % 2), true)
+      for (let j = 0; j < 4; j++) {
+        flat(s * 8.8, 25 + j * 11, 6, 10, 0.142, 0x578b38)
+        flat(s * 4.5, 25 + j * 11, 3.9, 0.13, 0.153, 0x90725c)
+      }
+      for (let i = 0; i < 3; i++) {
+        const a = 0.43 + i * 0.57
+        for (const j of [-1, 1]) {
+          box(s * (22 * sin(a) + j * 2.3), 22 * cos(a), 0.74, 5.3, 0, 0.63, 0x4b6216)
+          box(s * 22 * sin(a), 22 * cos(a) + j * 2.5, 4.97, 0.66, 0, 0.63, 0x4b7428)
+        }
+        d.pole(s * 10 * sin(a), 1, 10 * cos(a), 0.16, 5.5, 0xa8a6a2)
+      }
+    }
+    for (let j = 0; j < 4; j++)
+      band(0, 0, 17 - j * 0.49, 0.1 + j * 0.23, 16.6 - j * 0.49, 0.35 + j * 0.23, 0xc8bcaa, 48)
+    for (let i = 0; i < 10; i++) flat(0, i * 4.9 + 18, 14, 0.18, 0.085, 0x928a77)
+    band(0, 0, 17, 0.1, 15, 1.02, 0xb69d87, 48)
+    band(0, 0, 15, 1.02, 0, 1.02, 0xddd1bc, 48)
+    for (const r of [4.3, 11.5, 14.7]) band(0, 0, r, 1.04, r - 0.51, 1.04, 0x575355, 48)
+    band(0, 0, 4.1, 1.08, 0, 1.08, 0x267d90)
+    box(0, 0, 2.68, 2.68, 1, 10, 0xe1d9c1)
+    box(0, 0, 3.63, 3.63, 9.76, 10.16, 0xb99f6b)
+    box(0, 0, 1.6, 1.6, 10.16, 13.4, 0x92563c)
+    band(0, 0, 1.56, 13.4, 0, 14.83, 0xcd903f, 8)
+    label('C V G', 0, 6, 1.36, 2.4, 1.28, '#ede2ca', '#635649')
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 10; j++) {
+        const angle = 0.32 + j * 0.159,
+          x = s * 34 * sin(angle),
+          z = 34 * cos(angle)
+        band(x, z, 2.35, 0.08, 2.19, 0.33, 0xc0b29b, 12)
+        band(x, z, 2.18, 0.34, 0, 0.34, 0x83c8e1, 12)
+        tree(s * 41 * sin(angle), 41 * cos(angle), 6 + (j % 3), true)
+        d.pole(x * 1.12, 0.11, z * 1.12, 0.062, 4.8, 0x695e59)
+      }
+      for (let i = 0; i < 3; i++) {
+        const a = s * (0.3 + i * 0.45)
+        box(20 * cos(a) * s, 20 * sin(a), 6.34, 7.8, 0, 0.37, 0xccb093, 0xf0d8bc, a)
+        for (let j = -1; j <= 1; j++)
+          box(
+            (20 + j * 1.66) * cos(a) * s,
+            (20 + j * 1.66) * sin(a),
+            0.92,
+            6.7,
+            0.37,
+            0.82,
+            0x995047,
+            0xbd7d5c,
+            a
+          )
+      }
+    }
+  }
+  {
+    const { band, tree, bar, d } = site(26, -5078, 1868, 1.31)
+    for (let i = 0; i < 48; i++) {
+      const p = (k, y, r) => [r * cos((k * TAU) / 48), y, r * sin((k * TAU) / 48)]
+      for (const r of [16, 19]) {
+        d.quad(
+          p(i, 0.18, r),
+          p(i + 1, 0.18, r),
+          p(i + 1, 0.65, r),
+          p(i, 0.65, r),
+          i % 2 ? 0xb73329 : 0xf1e6d7
+        )
+        if (i % 4 === 0) tree(p(i, 0, 14)[0], p(i, 0, 14)[2], 2.8)
+      }
+      if (i % 4 === 0) {
+        bar(p(i, 0, 9), p(i, 9, 9), 0.076, 0x373a36)
+        bar(p(i, 9, 9), [0, 14.6, 0], 0.085, 0x656565)
+        bar(p(i, 9, 9), p(i + 4, 9, 9), 0.07, 0x403f3d)
+        bar(p(i, 2, 16), [0, 14.6, 0], 0.041, 0x727167)
+      }
+    }
+    band(0, 0, 11, 0.13, 0, 0.13, 0x94a26d, 36)
+    d.pole(0, 14.5, 0, 0.22, 1.78, 0xbe9226)
+  }
+}
+
+</script>
+    <script>
+// Public entrances and features that project beyond a mapped footprint.
+// Local +z points toward the street. Heights are estimates in metres.
+function buildCityEntrances({ site }) {
+  const white = 0xf2eee4,
+    stone = 0xc3b7a4,
+    shadow = 0x272e37,
+    metal = 0x666463
+  {
+    const { box, label, windows, d } = site(41, -790, 2.4, -2.803)
+    box(0, 1, 22, 0.82, 6, 23, 0xe2ded3)
+    windows(0, 1.42, 20, 6.14, 10, 0x82939a, 11, 2)
+    label('Traki', 0, 16.4, 1.48, 18, 6.7, null, '#a51f35', 'bold italic')
+    for (const s of [-1, 1]) d.pole(s * 10.4, 0, 1.58, 0.08, 21.4, 0x777772)
+  }
+  {
+    const { box, label, d } = site(43, 743.7, 1088, -1.535)
+    box(0, 1.1, 32, 2.4, 3.43, 4.38, 0xaba195)
+    for (let i = -3; i <= 3; i++) d.pole(i * 5, 0, 1.96, 0.29, 3.55, 0xcebc95)
+    label('C.C. LA CHURUATA', 0, 3.92, 2.33, 7.8, 0.88, '#c3b6a6', '#483932')
+  }
+  {
+    const { box, d, label } = site(44, -17.6, -129, -1.22)
+    box(0, 1.15, 17, 0.55, 4.33, 5.38, 0xf7e6cd)
+    label('C. C.  M A M Y', 0, 4.86, 1.47, 10, 0.94, '#dccba7', '#503326')
+    for (let i = 0; i < 20; i++) {
+      const f = i * 0.32
+      box(6 - f, 2.41, 0.325, 1.67, 0, 3.47 - 0.17 * i, stone)
+      d.pole(6 - f, 0, 3.22, 0.036, 4.47 - 0.17 * i, 0x806e52)
+    }
+  }
+  {
+    const { box, windows, d } = site(47, 1166, -2232, 0.447)
+    box(0, -1, 27, 23, 8, 24, 0xe3d8b8)
+    for (let i = 0; i < 6; i++) {
+      const x = (i - 2.5) * 4.27
+      box(x, 10.6, 2.17, 0.32, 8, 24, i % 2 ? 0xc18669 : 0xba785c)
+      windows(x, 10.82, 2.17, 9, 23.7, 0x686869, 2, 6)
+      for (let j = 0; j < 6; j++)
+        box(x, 10.9, 2.25, 0.46, 10.41 + j * 2.45, 11.4 + j * 2.45, 0xb9795f)
+    }
+    for (const s of [-1, 1]) d.pole(s * 11, 0, 15, 0.21, 8.2, stone)
+    box(0, -1, 28, 24, 24, 24.36, 0xa19279)
+    for (const s of [-1, 1]) {
+      const p = (x, h) => [13.57 * s, h, x]
+      uvQuad(d, p(-11, 9), p(9, 9), p(9, 23), p(-11, 23), 0xdcb58a, -256.01, 0.01, -4.98, 4.98)
+    }
+  }
+  {
+    // Torre Loreto's projecting, faceted stair and stepped parking deck.
+    const { box, d, windows, bar, band } = site(49, 1276, -1308, 0.85)
+    const limestone = 0xc6ae93
+    box(-6, 0.25, 12, 1.45, 0, 18, limestone)
+    windows(-5, 0.99, 9, 4.8, 17.9, 0x435167, 6, 6)
+    box(-11.7, 0.87, 3.35, 3.1, 0.08, 20.4, limestone)
+    for (let i = -2; i <= 2; i++) {
+      const v = (u, y) => [-11.7 + 1.64 * sin(u * 0.63), y, 2.42 + 1.13 * cos(u * 0.63)]
+      uvQuad(
+        d,
+        v(i - 0.5, 1.3),
+        v(i + 0.5, 1.3),
+        v(i + 0.5, 17.83),
+        v(i - 0.5, 17.83),
+        0x496788,
+        -768.01,
+        0.01,
+        -0.98,
+        7.98
+      )
+    }
+    band(-11.7, 2.38, 1.63, 17.82, 1.63, 20.48, limestone)
+    band(-11.7, 2.38, 1.64, 20.47, 0, 21.18, limestone)
+    box(-11.7, 4, 0.7, 0.12, 19.14, 19.96, 0x433336)
+    for (let i = 0; i < 3; i++) {
+      const b = 3.56 + i * 3.5
+      box(10.6, 0.75, 21, 2.41, b, b + 0.91, 0x9b806d)
+      windows(10.6, 1.72, 20.8, b + 0.94, b + 3.45, 0x282e34, 11, 1)
+    }
+    for (let i = 0; i < 22; i++) box(8 - i * 0.29, 2.61, 0.3, 1.3, 0, 0.171 * (i + 1), 0xab9780)
+    bar([8.1, 0.88, 3.3], [1.9, 4.51, 3.3], 0.08, metal)
+    for (let j = -2; j <= 2; j++) d.pole(j * 4.9 + 10.66, 0, 2.03, 0.14, 11.1, stone)
+  }
+  {
+    const { d, box, tree, band, windows, flat, label } = site(54, 1272, 812, -2.055)
+    flat(0, 9, 44, 17, 0.091, 0xb4a995)
+    box(0, 2, 35, 8, 7.07, 8.62, 0xe2d9bf)
+    box(0, 4, 35, 4.5, 3.35, 4.42, 0xd6c7a1)
+    windows(0, 6.26, 19, 0.14, 3.37, 0x24303a, 9, 2)
+    box(0, 7.3, 9, 3.5, 6.67, 7.4, 0x412c28)
+    for (let j = -3; j <= 3; j++) box(j * 1.2, 8.5, 0.32, 0.21, 6.59, 6.71, 0xf1e6c6)
+    box(0, 7, 35, 0.28, 0.04, 0.26, 0xffc543)
+    windows(0, 6.12, 21, 4.41, 6.91, 0x433731, 10, 1)
+    box(0, 6.62, 10.4, 0.42, 3.44, 6.19, 0x392921)
+    label('SANTO TOMÉ', 0, 4.02, 6.88, 7.1, 0.88, '#5c3028', '#f2ddaa')
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 3; j++) box(s * (3.12 + j * 2.93), 6.6, 0.3, 0.45, 0, 3.48, 0xe1d7c4)
+      windows(s * 1.52, 6.64, 2.96, 0.16, 3.37, 0x263e42, 3, 2)
+      box(s * 0.14, 6.76, 0.058, 0.08, 1.16, 1.83, 0xc9c8bd)
+      label(
+        s > 0 ? 'PANADERÍA' : 'OFERTAS',
+        s * 7.7,
+        2.9,
+        6.94,
+        3.06,
+        0.54,
+        s > 0 ? '#9a4818' : '#396645'
+      )
+      tree(s * 11.4, 9.4, 2.2)
+    }
+    for (let i = 0; i < 5; i++) flat(0, 8 + i * 1.26, 3.4, 0.44, 0.107, 0xede8d4)
+    for (const side of [-1, 1]) {
+      d.pole(side * 9, 0, 5.7, 0.6, 5.9, stone)
+      tree(side * 10, 9, 10, true)
+      tree(side * 14, 8, 8, true)
+    }
+    band(12, 5, 2.37, 0, 2.37, 8.46, 0xf0e0bd)
+    band(12, 5, 2.38, 8.47, 0, 8.47, 0xd9ccb6)
+  }
+  {
+    const { box, bar, flat, d, label, windows } = site(55, -3018, 2274, 0)
+    flat(0, 0, 16, 32, 0.092, 0x675649)
+    for (let i = -7; i <= 7; i++) flat(0, i * 2, 16, 0.036, 0.094, 0x4a4039)
+    for (let k = -5; k <= 5; k++) flat(k * 1.4, 0, 0.025, 32, 0.095, 0x44362e)
+    for (let i = -4; i <= 4; i++) {
+      const z = i * 2.8
+      box(0, z, 8.2, 0.11, 4.46, 4.55, 0x386069)
+      box(0, z, 2.5, 0.16, 4.34, 4.46, 0xf8f3d4)
+      for (let j = -3; j <= 3; j++)
+        bar([j, 4.55, z], [j + 1, 6.25 - Math.abs(j) * 0.33, z], 0.046, 0x5a7e79)
+    }
+    for (const s of [-1, 1]) {
+      box(5.3 * s, 0, 2, 29, 0.13, 2.2, 0x9eae4c)
+      box(5.3 * s, 0, 2.05, 29, 0.08, 0.63, 0xab4036)
+      for (let i = -5; i <= 5; i++) {
+        const z = i * 2.8
+        d.pole(4 * s, 0, z, 0.083, 5.37, 0x435b5c)
+        box(4.14 * s, z, 0.23, 2.56, 0.85, 1.02, 0x919089)
+        if (i % 3 === 1) box(s * 4.1, z, 0.25, 2.5, 1.02, 3.11, 0x817e71)
+        bar([s * 4, 4.3, z], [0, 6, z], 0.089, 0x405457)
+        bar([s * 4, 5.13, z], [0, 6.82, z], 0.077, 0x405457)
+        bar([s * 4, 4.3, z], [0, 6.82, z], 0.042, metal)
+        d.quad(
+          [0, 6.87, z - 1.4],
+          [s * 6, 4.53, z - 1.4],
+          [s * 6, 4.53, z + 1.4],
+          [0, 6.87, z + 1.4],
+          0x447574
+        )
+      }
+    }
+    for (const z of [-10, -6, 1, 6]) {
+      for (let j = -3; j <= 3; j++) {
+        box(
+          2.7 + j * 0.31,
+          z + 0.11,
+          0.26,
+          0.5,
+          0.86,
+          1.14 + 0.13 * cos(j * 3),
+          [0xb92f12, 0xe2bf50, 0x669635][(j + 3) % 3]
+        )
+      }
+      box(2.71, z, 2.78, 1.1, 0.15, 0.86, 0x936040, 0xac7956)
+    }
+    box(2.8, 6, 2.72, 1.15, 0.1, 0.84, 0x737e84)
+    windows(2.8, 6.6, 2.54, 0.85, 1.32, 0x738b84, 4, 1)
+    label('MERCADO DE UNARE', 0, 4.77, 15.46, 6, 0.93, '#365353')
+    box(0, 15.35, 8, 0.16, 4.26, 5.33, 0x304c48)
+  }
+  {
+    // The library's curved blue bay is supported on a central ochre spine.
+    const { d, box, face } = site(62, 2011, -96, -2.482)
+    box(0, 0.32, 29, 0.97, 0, 21, 0x923b2c)
+    for (const s of [-1, 1]) {
+      face(s * 12.8, 1.74, 1.1, 0.4, 20.4, 0x708596)
+      box(s * 14, 1.55, 0.84, 1.35, 0, 21.5, stone)
+    }
+    const point = (i, y, r = 1) => [
+      5.3 * r * sin((i * Math.PI) / 16),
+      y,
+      1.04 + 3 * r * cos((i * Math.PI) / 16),
+    ]
+    for (let j = 0; j < 4; j++) {
+      const y = j * 5 + 0.2
+      for (let i = -8; i < 8; i++) {
+        const a = point(i, y),
+          b = point(i + 1, y)
+        uvQuad(
+          d,
+          a,
+          b,
+          point(i + 1, y + 4.4),
+          point(i, y + 4.4),
+          0x40629a,
+          -768.01,
+          0.01,
+          -0.98,
+          1.98
+        )
+        d.quad(
+          point(i, y + 4.4, 1.08),
+          point(i + 1, y + 4.4, 1.08),
+          point(i + 1, y + 4.94, 1.08),
+          point(i, y + 4.94, 1.08),
+          0x27212a
+        )
+        d.tri(point(i, y + 4.4, 1.08), point(i + 1, y + 4.4, 1.08), [0, y + 4.4, 1], 0x2d2320)
+      }
+    }
+    box(0, 4.32, 0.45, 0.51, 0, 21, 0xb99751)
+  }
+  {
+    const { box, tree, d } = site(63, 12, 1752)
+    box(0, 1, 39, 5, 3.7, 4.09, 0xb1a691)
+    for (let i = -3; i <= 3; i++) d.pole(i * 5.8, 0, 3, 0.22, 3.75, stone)
+    for (const x of [-24, 20, 29]) tree(x, 18, 18)
+    for (let k = 0; k < 11; k++) box(-2, 5 + k * 0.33, 13, 0.47, 0, 1.24 - 0.11 * k, 0xafa795)
+  }
+  {
+    const { d, box, bar } = site(70, 869, -72, -2.38)
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const x = s * (6 + i * 3.29),
+          y = 18 - i * 1.08
+        box(x, 0.4, 3.25, 3.48, 7.9, y, i % 2 ? 0x96877c : 0x9b9087)
+        for (let k = -2; k <= 2; k++)
+          d.pole(x + k * 0.61, y, 0.82, 0.058, 3.1 + sin(k * 37 + i), 0x654633)
+      }
+      box(s * 10, 5, 8, 17, 8, 14.72, 0x8c7967)
+      for (let j = 0; j < 10; j++) d.pole(s * (6 + j * 0.8), 14.7, 13, 0.064, 2.28, 0x775043)
+    }
+    for (let i = -10; i <= 10; i++) {
+      bar([i * 3, 0, 27], [i * 3, 2.73, 27], 0.043, metal)
+      bar([i * 3, 2.53, 27], [i * 3 + 3, 2.53, 27], 0.031, metal)
+    }
+  }
+
+  {
+    const { d, bar, box, windows } = site(15, 979, -2258.8, -0.462)
+    windows(0, 0.88, 46, 0.2, 2.9, 0x303332, 19, 1)
+    box(0, 2.02, 49, 4.3, 3.15, 3.49, 0xb2956c, 0xc9b798)
+    box(0, 4, 49, 0.19, 3.29, 3.88, 0xbca06f)
+    for (let i = -5; i <= 5; i++) {
+      d.pole(i * 4.6, 0.15, 3.86, 0.12, 6.69, 0xe2d1ad)
+      for (let n = 0; n < 12; n++)
+        bar([i * 4.6 + n * 0.34, 3.8, 4], [i * 4.6 + n * 0.34, 4.46, 4], 0.018, 0x726953)
+    }
+    box(0, 4, 50, 0.1, 4.47, 4.54, 0x736954)
+    box(0, 2, 50, 4.5, 6.85, 7.28, 0xe3d2ae)
+    for (let i = 0; i < 19; i++) box(-14 + i * 0.3, 5.55, 0.315, 2.8, 0, 0.18 * (i + 1), stone)
+  }
+  {
+    // CTE: tiered stair drums, perimeter fascia and exposed stair flights.
+    const { d, band, box, bar, tree } = site(28, 3714, -1843, 0.026, 215)
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        band(-91, side * 74, 18.14, i * 6 + 0.04, 18.14, i * 6 + 1.03, 0xf3c243, 36)
+        band(-91, side * 74, 18.24, i * 6 + 5.23, 18.24, i * 6 + 5.54, 0x955924, 36)
+      }
+      for (let i = 0; i < 6; i++) {
+        const z = side * (43 + i * 2)
+        box(-116.8, z, 12.9, 1.93, 0, 1.2 + i * 0.87, 0xb6a792, stone)
+        d.pole(-128, 0, z, 0.075, 9.6, 0x65767e)
+        d.quad(
+          [-128, 9.6, z],
+          [-127.3, 9.4, z + 2.7],
+          [-127.3, 8, z + 2.7],
+          [-128, 8.22, z],
+          [0xdfad20, 0x245791, 0xa63832][i % 3]
+        )
+      }
+      for (let j = 0; j < 14; j++) {
+        const t = (j - 7) * 0.189
+        const rim = (a, r, y) => [sin(a) * r, y, side * (41 + cos(a) * r)]
+        d.quad(
+          rim(t, 108, 17),
+          rim(t + 0.19, 108, 17),
+          rim(t + 0.19, 108, 25),
+          rim(t, 108, 25),
+          0x383337
+        )
+        bar(rim(t, 110, 18), rim(t + 0.19, 110, 18), 0.42, 0x815844)
+        bar(rim(t, 110, 22), rim(t + 0.19, 110, 22), 0.42, 0x815844)
+        bar(rim(t, 110, 0), rim(t, 110, 25), 0.46, 0x203049)
+        for (const h of [5, 10, 15, 20]) {
+          bar(rim(t, 110, h), rim(t + 0.19, 110, h), 0.32, 0x193252)
+          bar(rim(t, 110, h), rim(t + 0.19, 110, h + 4.6), 0.17, 0x495265)
+        }
+      }
+    }
+    for (let k = -8; k <= 8; k++) tree(-157, k * 12.8, 11 + cos(k * 2), true)
+  }
+  {
+    const { d, box, windows, tree, flat } = site(29, 2265, 1573.2, -0.264)
+    flat(0, 15, 60, 29, 0.115, 0x9d4937)
+    box(0, -2, 51, 22, 8, 9.3, stone, 0xd6c7aa)
+    box(0, -2, 52, 24, 9.31, 14, 0x372c27)
+    windows(0, 10.05, 51.8, 9.6, 13.8, 0x46362c, 34, 2)
+    box(0, -2, 53, 24.5, 14, 14.37, 0xe5d2b0)
+    for (let i = -24; i <= 24; i++) box(i * 1.07, 10.22, 0.16, 0.64, 9.28, 14.2, 0xb99770)
+    box(-3, 9, 7.4, 3.6, 0.05, 8.22, 0xbba47b)
+    for (const side of [-1, 1]) {
+      box(side * 22, 4.34, 6.7, 9, 0, 5.8, 0xbc9d77)
+      for (const u of [16, 21]) d.pole(side * u, 0, 9.62, 0.2, 8.26, stone)
+      tree(side * 19, 12.2, 11, true)
+    }
+    box(6, 10.36, 13.4, 3.4, 3.7, 4.71, 0xedddbb)
+    for (let k = 0; k < 4; k++) box(6, 12.01 + k * 0.41, 12, 0.46, 0, 0.67 - k * 0.15, 0xe1ccb4)
+  }
+  {
+    const { box, d, bar, windows } = site(37, -1347.8, 433.85, 0.344)
+    // Bay lines and wheel stops at the end of the approach aisle.
+    for (let j = -8; j <= 8; j++) box(j * 3.18, 35, 0.089, 5.69, 0.057, 0.072, white)
+    for (let j = -8; j <= 8; j++) box(j * 3.18, 30.83, 3.11, 0.69, 0, 0.18, 0xb39d78)
+    // Bowed steel truss roof in front of the entrance atrium.
+    const curve = (x, y, offset = 0) => [x, y, 14 - 0.0075 * x * x + offset]
+    for (let i = -8; i < 8; i++) {
+      const l = i * 3.7,
+        r = l + 3.7
+      d.quad(
+        curve(l, 8.23),
+        curve(r, 8.23),
+        curve(r, 16.55),
+        curve(l, 16.55),
+        i % 2 ? 0x231f24 : 0x292529
+      )
+      d.quad(curve(l, 16.55), curve(r, 16.55), [r, 16.55, -9], [l, 16.55, -9], 0x66605c)
+      d.quad(curve(l, 8.23), curve(r, 8.23), [r, 8.23, -1], [l, 8.23, -1], 0x282126)
+      bar(curve(l, 8.15, 0.1), curve(l, 16.54, 0.1), 0.076, 0x474045)
+      bar(curve(l, 16.57), curve(r, 16.57), 0.14, metal)
+      if (i % 2 === 0) {
+        bar(curve(l, 7.16, -1), curve(l + 3.7, 4.3, -1), 0.085, white)
+        bar(curve(l + 7.4, 7.16, -1), curve(l + 3.7, 4.3, -1), 0.085, white)
+        bar(curve(l + 3.7, 0, -1), curve(l + 3.7, 8.41, -1), 0.18, white)
+      }
+    }
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 4; j++)
+        bar([s * 22, 7.7, 11], [s * (19 + j * 2), 13.24, 10], 0.089, 0x736457)
+      box(s * 30, 3, 7.2, 8.3, 0, 15.6, 0x854a36)
+      windows(s * 30, 7.24, 4.46, 2, 13.7, 0x372933, 3, 5)
+    }
+  }
+  {
+    const { d, box, label, windows } = site(40, 799, -964.4, 0.072)
+    box(0, 0.74, 14, 0.62, 3.72, 9.51, 0x3f3231)
+    windows(0, 1.09, 9.2, 0.16, 3.54, 0x192e2c, 5, 2)
+    for (let j = 0; j < 33; j++) {
+      const y = 3.74 + 0.17 * j
+      for (let k = -4; k <= 4; k++) {
+        const tone = [0x4b4642, 0x645348, 0x644751, 0x87516a, 0xab5089]
+        const x = k * 1.5
+        const c = tone[Math.max(0, Math.abs(k) - (j % 3 === 1 ? 1 : 0))]
+        const seam = 0.54 + 0.33 * sin(8 * k + j * 6.7)
+        for (const [l, r] of [
+          [0, seam],
+          [seam, 1.5],
+        ])
+          d.quad(
+            [x + l, y, 1.11],
+            [x + r - 0.02, y, 1.11],
+            [x + r - 0.02, y + 0.16, 1.13],
+            [x + l, y + 0.16, 1.13],
+            c
+          )
+      }
+    }
+    label('Lagar’s', 0, 6.37, 1.18, 10, 3.75, null, '#1d141d', 'bold italic', true)
+    label('Lagar’s', 0, 2.35, 1.17, 5, 1.43, null, '#dedcc7', 'bold italic')
+    for (let i = -1; i < 2; i++) d.pole(5 + i * 0.7, 0, 1.5, 0.09, 2.4, metal)
+  }
+
+  {
+    const { d, box, windows, tree } = site(75, -798, 113, 0.345, 90)
+    // Street podium continues around both corners of the twin glass wings.
+    box(0, 0, 54, 54, 0.04, 9, 0xd6d1c5)
+    for (const s of [-1, 1]) {
+      const p = (x, y) => [27.09 * s, y, x]
+      uvQuad(d, p(-26, 2), p(26, 2), p(26, 8.31), p(-26, 8.31), 0x293446, -768.01, 0.01, -29.98, 1.98)
+      for (let j = -6; j <= 6; j++) box(s * 27.24, j * 4.32, 0.38, 0.28, 0, 8.6, stone)
+    }
+    windows(0, 27.12, 52, 3.1, 8.35, 0x212435, 30, 2)
+    box(0, 0, 54.4, 54.4, 8.49, 9.26, white)
+    for (let i = -6; i <= 6; i++) d.pole(i * 4.32, 0.03, 27.34, 0.13, 8.62, white)
+    for (const s of [-1, 1]) {
+      box(s * 25, 2, 4.61, 40, 8.96, 10.7, 0xbcb6ac)
+      tree(s * 19, 29, 12, true)
+      for (let n = 0; n < 6; n++) tree(s * (7 + n * 2.3), 30.4, 3)
+      for (let j = 0; j < 4; j++) box(s * 2.47, -14 - j * 1.32, 1.63, 1.1, 62.42, 63.61, metal)
+    }
+  }
+  {
+    const { d, box, windows, flat, tree } = site(76, 4583, -2158, -2.626)
+    flat(0, 13, 61, 26, 0.081, 0xcdb99f)
+    box(0, 4, 49, 9, 0, 9.43, 0xe3dfd5)
+    windows(0, 8.55, 43, 0.14, 4.24, 0x425055, 26, 2)
+    windows(12, 8.55, 18, 5.14, 8.5, 0x758180, 11, 3)
+    for (let j = -5; j <= 5; j++) box(j * 4.35, 8.72, 0.51, 0.5, 4.21, 9.64, 0xfffdf1)
+    for (let i = 0; i < 7; i++) box(13, 9.13, 19, 0.97, 5.21 + i * 0.46, 5.31 + i * 0.46, 0x978f83)
+    for (let i = -5; i <= 5; i++) box(i * 1.93, 16, 0.08, 11, 4.12, 4.29, 0x9c9889)
+    for (let i = -8; i <= 8; i++) box(i * 1.36, 21.81, 0.028, 0.05, 4.27, 5.57, 0xb2afa0)
+    for (const s of [-1, 1]) {
+      flat(s * 18, 21, 11, 12, 0.12, 0x6c9148)
+      flat(s * 12.46, 21, 0.29, 12, 0.139, 0xffbe35)
+      for (let j = 0; j < 7; j++) tree(s * (13.43 + sin(j) * 0.61), 17 + j * 1.46, 1.74)
+    }
+    box(0, 13.28, 24, 17, 4.27, 5.56, white)
+    box(0, 13.28, 24.6, 17.6, 5.56, 5.75, white)
+    for (const s of [-1, 1]) {
+      for (const z of [11, 19]) d.pole(s * 10, 0, z, 0.24, 4.3, white)
+      tree(s * 17, 17, 13, true)
+      tree(s * 23, 18, 10)
+    }
+  }
+  {
+    const { box, d, windows, band, flat, tree } = site(77, 944, -2199, 1.113)
+    const cream = 0xf6ecd3
+    flat(0, 13, 43, 25, 0.1, 0x99918c)
+    box(0, 1, 36, 3, 3.8, 33.85, cream)
+    windows(-2, 2.57, 5.9, 4.63, 33.73, 0x405165, 4, 16)
+    windows(-2, 2.6, 8, 0.22, 3.91, 0x28221e, 5, 1)
+    for (let i = 0; i < 8; i++) {
+      const y = 6.4 + i * 3.42
+      for (const x of [-16, -12, -8, 3, 8, 12, 16])
+        windows(x, 2.58, 1.88, y, y + 1.36, 0x474748, 2, 1)
+      for (const x of [5.4, -10]) {
+        box(x, 2.59, 1.43, 0.19, y - 0.98, y + 1.87, 0x908577)
+        box(x, 2.94, 1.19, 0.57, y - 0.94, y - 0.14, 0xc0b8ab)
+        box(x, 3.25, 0.63, 0.06, y - 0.82, y - 0.26, 0x82786f)
+      }
+    }
+    box(0, 5, 35.8, 8, 3.79, 4.94, cream)
+    for (const s of [-1, 1]) {
+      d.pole(s * 5.4, 0, 8.2, 0.27, 3.79, stone)
+      tree(s * 5, 12, 13, true)
+      for (let j = 0; j < 6; j++) tree(s * (3 + j * 0.54), 12 + sin(j), 1.47)
+      for (let j = 0; j < 5; j++) flat(s * (6 + j * 3.1), 17, 0.11, 5.2, 0.134, white)
+      band(s * 4.7, 12, 2.48, 0.11, 2.45, 0.52, 0x846444)
+      band(s * 4.7, 12, 2.44, 0.52, 0, 0.52, 0x456824)
+    }
+    band(0, 12.4, 3.22, 0.12, 3.26, 0.44, 0x89633f, 24)
+    band(0, 12.4, 3.21, 0.45, 0, 0.45, 0x327797, 24)
+    box(0, 10, 20, 0.33, 3.65, 4.92, cream)
+    box(0, 8.65, 20, 3.1, 3.73, 4.56, cream)
+  }
+  {
+    const { box, label, d } = site(78, 2035.7, -2204.5, 2.456)
+    for (let j = -5; j <= 5; j++) d.pole(j * 1.85, 30.41, 0.4, 0.048, 2.54, metal)
+    box(0, 0.41, 23, 0.11, 31.6, 31.72, metal)
+    label('hotel embajador', 0, 32, 0.68, 22, 2.67, null, '#aa2836')
+    box(0, 1.3, 15, 4.3, 3.21, 3.76, shadow)
+  }
+  for (const [id, x, z, h] of [
+    [79, 174, 123, 51],
+    [80, 400, 120, 42],
+    [85, -376, 370, 63],
+    [100, 274, 70, 37],
+    [102, 85, -177, 50.3],
+  ]) {
+    const { d, box } = site(id, x, z, 0, h + 32)
+    box(0, 0, 5.3, 4.4, h - 1, h + 0.85, 0x928979)
+    rooftopMast(d, 0, 0, h + 0.85)
+    if (id === 80 || id === 85)
+      for (const s of [-1, 1]) {
+        d.pole(s * 2.8, h, 1, 0.074, 12.7 + s, metal)
+        for (let j = 0; j < 4; j++) box(s * 2.8, 1, 0.33, 0.33, h + 2 + j * 2, h + 3 + j * 2, stone)
+      }
+  }
+  {
+    const { box, flat, d, tree, windows, label } = site(89, -3259, 1058.4, 0.446, 103)
+    // Ochre terminal, columns and long, white drop-off canopy.
+    flat(0, 10, 118, 21, 0.064, 0x968c7f)
+    box(0, -1, 75, 3, 0, 9.74, 0xcda654, 0xcac4ba)
+    windows(0, 0.58, 75, 0.18, 6.36, 0x1f292e, 61, 4)
+    for (let i = -3; i <= 3; i++) box(3 + i * 11, 0.71, 1.07, 0.54, 0, 6.62, 0xd4ad58)
+    box(0, 1.1, 75, 1, 6.3, 9.89, 0xe5b955)
+    box(-20, 7, 24, 16, 5.42, 7.82, white)
+    for (let k = -2; k <= 2; k++) d.pole(-19.22 + k * 4.72, 0, 13.94, 0.23, 5.45, white)
+    label('AEROPUERTO INTERNACIONAL', 4, 8.78, 1.64, 21, 1.4, null, '#1a1519')
+    label('MANUEL CARLOS PIAR', 4, 7.4, 1.64, 16.6, 1.4, null, '#1a1519')
+    for (const x of [-4, 13, 21, 28, 41, -38, -46]) {
+      box(x, 4, 6, 3, 0.06, 0.6, 0xd1bb8a, 0x63812c)
+      tree(x, 4, 6.6, true)
+      tree(x + 2, 4, 2.2)
+      tree(x - 2, 4, 2)
+    }
+    box(0, 16, 111, 0.3, 0, 0.22, 0xe8b238)
+    for (let i = -10; i <= 10; i++) flat(i * 5.35, 18.7, 0.12, 4.8, 0.072, 0xe9c453)
+  }
+  {
+    const { d, box, bar, flat, windows } = site(90, -1878, 864, -0.391)
+    flat(0, 8, 63, 24, 0.014, 0x79716a)
+    for (let i = -4; i <= 4; i++) flat(i * 6, 8, 0.09, 23, 0.017, 0x685f59)
+    for (let i = -3; i <= 2; i++) flat(i * 10, 11, 0.13, 10, 0.019, 0xcbb56f)
+    windows(-7, 1.2, 28, 0.22, 4.23, 0x33414c, 16, 2)
+    for (let j = -4; j <= 4; j++) {
+      const x = j * 10
+      for (const s of [-1, 1]) {
+        const a = x + s * 5
+        d.quad([a, 6.45, 10], [x, 8.57, 10], [x, 8.57, -9], [a, 6.45, -9], 0x574336)
+        bar([a, 6.45, 10], [x, 8.57, 10], 0.29, 0x856246)
+        bar([a, 5.96, 10], [x, 8.12, 10], 0.24, 0x423a31)
+        bar([a, 5.96, 10], [a, 5.96, -7], 0.23, stone)
+      }
+      d.pole(x - 5, 0, 8.82, 0.28, 6.42, stone)
+      box(x - 5, 8.74, 0.63, 0.66, 0, 1.16, 0x344e7a)
+    }
+  }
+  {
+    const { box, d, windows, label } = site(93, -663, 1249, -2.352)
+    box(0, 4.4, 24, 11.4, 3.5, 5.57, 0xf4f3ee)
+    box(0, 4.4, 24, 11.4, 0.075, 0.18, 0x716e68)
+    box(0, 7, 10, 4, 0.18, 0.194, 0x4f4840)
+    windows(0, 0.34, 13, 0.14, 3.47, 0x273645, 7, 1)
+    for (let j = -2; j <= 2; j++) {
+      d.pole(j * 5.12, 0, 8.87, 0.26, 3.56, 0xbeb9aa)
+      box(j * 5.12, 8.87, 0.86, 0.86, 0, 1.25, 0xada89a)
+    }
+    label('H O S P I T A L    U Y A P A R', 0, 4.48, 10.14, 15, 1.28, null, '#252228')
+  }
+  {
+    const { box, d, windows, flat } = site(95, 1760, -1475, -0.59)
+    flat(0, 22, 61, 13, 0.063, 0x8c7d73)
+    for (let i = -7; i <= 7; i++) flat(i * 3.25, 25, 0.1, 5, 0.071, 0xd1c7a6)
+    box(-9, 14, 37, 7.62, 0, 4.9, 0xafa99f)
+    windows(-9, 17.9, 35, 0.14, 3.71, 0x2f383e, 20, 1)
+    box(-9, 17.9, 39, 5.1, 3.82, 4.36, 0xb7b4ac)
+    for (let i = -3; i <= 3; i++) d.pole(-9 + i * 6, 0, 20, 0.12, 3.84, metal)
+  }
 }
 
 </script>
@@ -14956,6 +16588,13 @@ function outdoorField(x, z) {
   return (
     hyp((x - 3714) / 116, (z + 1843) / 156) < 1 ||
     (x > 1870 && x < 2160 && z > -352 && z < -173) ||
+    (Math.abs(x + 3018) < 9 && Math.abs(z - 2274) < 19) ||
+    (Math.abs(x + 1878) < 39 && Math.abs(z - 864) < 15) ||
+    (Math.abs(x + 5078) < 22 && Math.abs(z - 1868) < 22) ||
+    (Math.abs(x + 50) < 22 && Math.abs(z - 54) < 22) ||
+    (Math.abs(x + 3259) < 21 && Math.abs(z - 1065) < 12) ||
+    (Math.abs(x - 5646) < 36 && Math.abs(z + 1544) < 47) ||
+    (Math.abs(x - 3627) < 31 && Math.abs(z + 1429) < 37) ||
     loyolaPaving(x, z)
   )
 }
@@ -15004,6 +16643,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
       'Ciudad Traki Alta Vista': 18,
     }[front?.name] || height
   const district = districtModels.get(block)
+  const site = facadeSites.get(block)
   const h = district
     ? street
       ? district.podium
@@ -15015,8 +16655,8 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
         : orinokia
           ? 14
           : street
-            ? elevation
-            : aerialHeight(elevation)
+            ? (siteHeights[site] ?? elevation)
+            : aerialHeight(siteHeights[site] ?? elevation)
   const seed = Math.abs(Math.round(mx * 113 + mz * 73))
   const costa = mx > 737 && mx < 822 && mz > -1040 && mz < -900 && commercial
   const patio =
@@ -15090,6 +16730,24 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     const base = storefront ? Math.min(widthOfFront, h - 0.12) : 0
     const bays = Math.max(0.24, Math.round(len / 3.65) * 0.25)
     const floors = Math.max(1, Math.round((h - base) / 3.2))
+    if (site) {
+      if (!district) drawElevation(site, solid, at, len, 0, h, floors, street)
+      if (street && storefront && len > 7 && shopArcades.has(site)) {
+        const bays = baysByEdge?.get(i) ?? new Array(Math.max(1, Math.round(len / 11))).fill(null)
+        arcadeFront({
+          surfaces,
+          at,
+          panel,
+          side,
+          len,
+          bays,
+          base: Math.min(base, 3.1),
+          name: front?.name,
+          seed: seed + i,
+        })
+      }
+      continue
+    }
     if (!district && h - base > 0.2)
       uvQuad(
         walls,
@@ -15285,7 +16943,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
       }
     }
   }
-  if (district) return
+  if (district || site) return
   // Skylight strips and rooftop service runs follow the Alta Vista street grid.
   if (mall || orinokia || hyp(mx + 336, mz - 158) < 16) {
     const angle = -0.345
@@ -15386,6 +17044,21 @@ function indexEntrances() {
       }
   }
 }
+// Reuse the local arrival buckets to keep the pavement-to-facade sight
+// lines clear. Avoid scanning every landmark for each new tree.
+function acrossEntrance(x, z) {
+  if (!entrances.size) indexEntrances()
+  const candidates = entrances.get(entranceBucket(x, z))
+  if (!candidates) return false
+  for (const [u, v, a, b] of candidates) {
+    const dx = a - u,
+      dz = b - v,
+      l = dx * dx + dz * dz
+    const t = ((x - u) * dx + (z - v) * dz) / l
+    if (t >= 0 && t <= 1 && (x - u - t * dx) ** 2 + (z - v - t * dz) ** 2 < 49) return true
+  }
+  return false
+}
 function nearEntrance(x, z, radius) {
   if (!entrances.size) indexEntrances()
   return entrances
@@ -15447,6 +17120,9 @@ function parkingBays(area) {
       if (blocked(x, z, 2) || outdoorField(x, z)) continue
       const rd = roadAt(x, z)
       if (rd.d < rd.w / 2 + 2.55) continue
+      // Leave the hotel's porte-cochère and the market aisle open.
+      if (Math.abs(x - 4574) < 19 && Math.abs(z + 2176) < 18) continue
+      if (Math.abs(x + 3018) < 7 && Math.abs(z - 2274) < 17) continue
       if (nearEntrance(x, z, 5)) continue
       bays.push({
         x,
@@ -15475,10 +17151,23 @@ for (const r of [-47.5, -30.5])
         color: paintColors[(i * 5 + Math.round(-r)) % paintColors.length],
       })
   }
+// Fixed bays use the same meshes, collision extents and culling as the rest
+// of the fleet. Leave the pedestrian approach between the two banks open.
+const terminalBuses = [
+  { x: -1877.2, z: 875.2, angle: -0.391 },
+  { x: -1867.2, z: 877.1, angle: -0.391 },
+]
+const frontBays = [-30, -26.82, -23.64, -7.74, -4.56, 6, 9.18, 12.36, 15.54, 18.72, 24.72, 27.9].map(
+  (u, i) => ({
+    x: -1347.8 + u * cos(0.344) + 35 * sin(0.344),
+    z: 433.85 - u * sin(0.344) + 35 * cos(0.344),
+    angle: -0.344 + (i % 2) * Math.PI,
+    color: paintColors[(i * 3) % paintColors.length],
+  })
+)
+const fixedBays = chapelBays.concat(frontBays)
 function parkedCars(areas, ox, oz, size) {
-  const result = chapelBays.filter(
-    (b) => b.x >= ox && b.x < ox + size && b.z >= oz && b.z < oz + size
-  )
+  const result = fixedBays.filter((b) => b.x >= ox && b.x < ox + size && b.z >= oz && b.z < oz + size)
   for (const area of areas) {
     if (area[0] !== 3) continue
     for (const bay of parkingBays(area)) {
@@ -15487,7 +17176,18 @@ function parkedCars(areas, ox, oz, size) {
   }
   return result
 }
+function inBay(x, z, radius, b, s, l) {
+  const dx = x - b.x,
+    dz = z - b.z,
+    c = cos(b.angle),
+    sn = sin(b.angle)
+  return Math.abs(c * dx + sn * dz) < s + radius && Math.abs(c * dz - sn * dx) < l + radius
+}
 function parkedAt(x, z, radius) {
+  if (Math.abs(x + 1872) < 15 && Math.abs(z - 876) < 10)
+    for (const bus of terminalBuses) if (inBay(x, z, radius, bus, 1.29, 4.95)) return true
+  if (Math.abs(x + 1336) < 35 && Math.abs(z - 468) < 17)
+    for (const b of frontBays) if (inBay(x, z, radius, b, 1, 2.2)) return true
   if (x > 1938 && x < 1994 && z > -423 && z < -372) {
     for (const b of chapelBays) {
       const u = x - b.x,
@@ -15499,13 +17199,8 @@ function parkedAt(x, z, radius) {
   for (const area of cell(x, z)[2]) {
     if (area[0] !== 3 || !touches(x, z, area.b, radius)) continue
     for (const bay of parkingBays(area)) {
-      const dx = x - bay.x,
-        dz = z - bay.z
-      if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue
-      const c = cos(bay.angle),
-        s = sin(bay.angle)
-      if (Math.abs(c * dx + s * dz) < 1 + radius && Math.abs(c * dz - s * dx) < 2.2 + radius)
-        return true
+      if (Math.abs(x - bay.x) > 4 || Math.abs(z - bay.z) > 4) continue
+      if (inBay(x, z, radius, bay, 1, 2.2)) return true
     }
   }
   return false
@@ -16124,6 +17819,12 @@ function createAerial({ T, renderer, batch, solid, surfaces, texture, models }) 
       skyline.scale.y = clamp((0.155 - zoomLevel) / 0.095, 0.12, 1)
     }
     for (const object of landmarks3D) {
+      if (object.userData.siteRadius) {
+        object.visible = zoomLevel * object.userData.siteRadius > 6
+        for (const child of object.children)
+          if (child.userData.closeDetail) child.visible = zoomLevel > 0.68
+        continue
+      }
       if (object.userData.perimeter) {
         object.visible = zoomLevel > 0.6
         continue
@@ -16438,13 +18139,20 @@ function markPoint(point, id = -2, focus = true) {
     centerX = x
     centerZ = z
     zoomLevel = kind === 'district' ? 0.42 : Math.max(zoomLevel, 1.18)
-    if (inFlight() && Object.hasOwn(viewpoints, name)) {
+    if (inFlight() && Object.hasOwn(approaches, name)) {
       const [u, v] = approaches[name]
       azimuth = atan2(u - x, v - z) + 0.29
       inclination = 54
-      zoomLevel = clamp(Math.min(innerWidth, innerHeight) / 305, 1.24, 2.6)
+      const framing = landmarkFraming.get(name)
+      zoomLevel = clamp(Math.min(innerWidth, innerHeight) / (framing?.[2] ?? 305), 1.24, 4.4)
+      if (framing) {
+        centerX = framing[0]
+        centerZ = framing[1]
+        azimuth = framing[3]
+        inclination = framing[4]
+      }
     }
-    if (inFlight() && selected && !Object.hasOwn(viewpoints, name)) {
+    if (inFlight() && selected && !Object.hasOwn(approaches, name)) {
       const [l, t, r, b] = selected.b
       const mx = (l + r) * 0.5,
         mz = (t + b) * 0.5
@@ -16460,7 +18168,7 @@ function markPoint(point, id = -2, focus = true) {
       )
     }
     const tour = inFlight() && tours3D.find((p) => p.site === id || p.name === name)
-    if (tour) {
+    if (tour && !landmarkFraming.has(name)) {
       centerX = tour.x
       centerZ = tour.z
       azimuth = tour.yaw
@@ -17084,6 +18792,15 @@ function buildVehicle(
 for (const id of oneWay) city.roads[Math.abs(id) - 1][4] = Math.sign(id)
 const plazaWalks = [
   [-832, 313, -779, 297],
+  [-1889, 872, -1884, 875, -1887, 882],
+  [-3285, 1075, -3249, 1058, -3227, 1049],
+  [-3018, 2286, -3018, 2265],
+  [1744, -1456, 1760, -1451],
+  [-687, 1247, -675, 1236],
+  [960, -2258, 985, -2247],
+  [723, 1077, 727, 1106],
+  [-39, 44, -53, 35, -65, 43],
+  [2246, 1594, 2282, 1604],
   [-825, 301, -789, 309],
   [783, -960, 817, -962],
   [782, -957, 798, -949],
@@ -17386,6 +19103,8 @@ function createAvenues({
         .setPosition(x, 0.029, z)
       shadows.setMatrixAt(shadows.count++, matrix)
     }
+    if (Math.abs(p.x + 1872) < 160 && Math.abs(p.z - 876) < 160)
+      terminalBuses.forEach((b, i) => place(b.x, b.z, -b.angle, 120 + i, true))
     for (const way of ways) {
       for (const sign of [-1, 1]) {
         walking = false
@@ -17810,6 +19529,16 @@ function createWorld() {
   solid.onBeforeCompile = (shader) => {
     districtFinish(shader)
     shader.uniforms.reflection = { value: reflectedTowers }
+    // One reused mipmapped texture for street-scale concrete and paint wear.
+    shader.uniforms.patina = { value: grit }
+    shader.vertexShader =
+      'varying vec3 localSurface;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nlocalSurface=position;'
+      )
+    shader.fragmentShader =
+      'varying vec3 localSurface;uniform sampler2D patina;\n' + shader.fragmentShader
     shader.fragmentShader = 'uniform sampler2D reflection;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
@@ -17822,6 +19551,11 @@ function createWorld() {
         vec3 street=texture2D(reflection,streetUV).rgb;
         outgoingLight=outgoingLight*.56+vec3(.036,.092,.139)*horizon+vec3(haze*.5)+street*vec3(.14,.18,.21);
       }
+      float proximity=1.-smoothstep(32.,102.,length(vViewPosition));
+      vec2 wallCoord=vec2(localSurface.x+localSurface.z*.83,localSurface.y);
+      float variation=texture2D(patina,wallCoord*vec2(.09,.041)).r-.5;
+      float occlusion=mix(.71,1.,smoothstep(0.,1.15,localSurface.y));
+      outgoingLight*=mix(1.,occlusion*(1.+variation*.38),proximity);
       #include <opaque_fragment>
     `
     )
@@ -17955,7 +19689,7 @@ function createWorld() {
         if (data[2].some(([k, p]) => k === 3 && inside(x, z, p))) continue
         let close = rd.d < rd.w / 2 + 7
         if (!close && rand() < (nearMall ? 0.77 : 0.61)) continue
-        if (Object.values(approaches).some(([u, v]) => hyp(x - u, z - v) < 11)) continue
+
         if (
           (x > 3505 && x < 3616 && Math.abs(z + 1841) < 22) ||
           (x > 1890 && x < 1952 && Math.abs(z + 448) < 10) ||
@@ -18006,7 +19740,8 @@ function createWorld() {
               if (
                 roadAt(px, pz, data[0]).d > width / 2 + 1 &&
                 !blocked(px, pz) &&
-                !outdoorField(px, pz)
+                !outdoorField(px, pz) &&
+                !clearApproach(px, pz)
               )
                 palm(px - x0, pz - z0, 8.1)
             }
@@ -18221,29 +19956,6 @@ function createWorld() {
     }
     for (let s of [-1, 1]) box(bench, 0x243e46, 0.85 * s, 0.263, 0.16, 0.105, 0.516, 0.412)
   }
-  // Plaza gardens and the silver stars over the fountain.
-  let plaza = group(scene, -52, 0, 53)
-  piece(plaza, cylinder, 0xb09274, 0, 0.23, 0, 9, 0.48, 9)
-  piece(plaza, cylinder, 0x3bc5d7, 0, 0.49, 0, 8.5, 0.08, 8.5)
-  for (let i = 0; i < 7; i++) {
-    let a = (TAU * i) / 7,
-      x = cos(a) * 4,
-      z = sin(a) * 4,
-      y = 3 + (i % 3)
-    box(plaza, 0xbac6c5, x, y / 2, z, 0.1, y, 0.1)
-    let sh = new T.Shape()
-    for (let j = 0; j < 10; j++) {
-      let r = j % 2 ? 0.4 : 0.95
-      sh.lineTo(sin((j * TAU) / 10) * r, cos((j * TAU) / 10) * r)
-    }
-    let star = new T.Mesh(
-      new T.ExtrudeGeometry(sh, { depth: 0.15, bevelEnabled: false }),
-      mat(0xe1e7ea)
-    )
-    star.position.set(x, y, z)
-    star.rotation.y = a
-    plaza.add(star)
-  }
   // Tri-color flag at the plaza.
   let flag = group(scene, -34, 0, -25)
   box(flag, 0x465f62, 0, 5, 0, 0.12, 10, 0.12)
@@ -18263,6 +19975,8 @@ function createWorld() {
     surfaces.shops,
     surfaces.foliage
   )
+  const localModels = models.filter((m) => m.userData.siteRadius)
+  const cascades = localModels.flatMap((m) => m.children.filter((child) => child.userData.cascade))
   const schoolModel = models.find((m) => m.name === 'Loyola')
   // Market awnings and hand-painted shop signs.
   const feria = group(scene, -3097, 0, 2241)
@@ -18342,7 +20056,7 @@ function createWorld() {
     merged.castShadow = true
     parent.add(merged)
   }
-  ;[...fleet, distantCar, march, auto, avatar, plaza, flag, feria, gardens].forEach(mergeRigid)
+  ;[...fleet, distantCar, march, auto, avatar, flag, feria, gardens].forEach(mergeRigid)
   sedan.children[0].material = paintFinish
   drawSimPortrait(T, renderer, avatar)
   function pool(model, capacity) {
@@ -18454,6 +20168,11 @@ function createWorld() {
     // The campus fits inside a 205 m sphere. Skip its batches beyond opaque fog.
     if (schoolModel)
       schoolModel.visible = (p.x - 1971) ** 2 + (p.z + 446) ** 2 < (scene.fog.far + 205) ** 2
+    for (const m of localModels) {
+      const reach = scene.fog.far + m.userData.siteRadius
+      m.visible = (p.x - m.position.x) ** 2 + (p.z - m.position.z) ** 2 < reach * reach
+    }
+    for (const m of cascades) if (m.parent.visible) m.material.map.offset.y = -ms * 0.00055
     citizens(p, a)
     let cx = Math.round(p.x),
       cz = Math.round(p.z)
@@ -18594,13 +20313,15 @@ function moveSim(point = waypoint(), enterStreet = false, preserveVehicle = fals
   Object.assign(target(), { x: landing.x, z: landing.z, a: landing.a })
   viewYaw = 0
   const building = districtSelection(point)
-  viewPitch = building
-    ? clamp(building[0] * 0.006, 0.06, 0.235)
-    : /Loyola/.test(name)
-      ? 0.14
-      : /Torre|Hotel|CVG/.test(name)
-        ? 0.128
-        : 0.035
+  viewPitch =
+    landmarkPitch.get(name) ??
+    (building
+      ? clamp(building[0] * 0.006, 0.06, 0.235)
+      : /Loyola/.test(name)
+        ? 0.14
+        : /Torre|Hotel|CVG/.test(name)
+          ? 0.128
+          : 0.035)
   clearPoint()
   normalMap()
   closeSearch()
@@ -19243,7 +20964,16 @@ $('startup').remove()
 requestAnimationFrame(frame)
 if (scene3d?.aerial) {
   showMap(true)
-  if (location.hash === '#loyola') flyTo(tours3D.findIndex((p) => p.short === 'Loyola'))
+  function openLandmark() {
+    if (location.hash === '#loyola') flyTo(tours3D.findIndex((p) => p.short === 'Loyola'))
+    const point = landmarkLinks.get(location.hash)
+    if (point) {
+      if (!full) showMap(true)
+      markPoint(point)
+    }
+  }
+  openLandmark()
+  addEventListener('hashchange', openLandmark)
 } else {
   $('unavailable').hidden = false
   $('unavailable').textContent = tr('Enable WebGL and reload to explore the city.')
