@@ -2752,7 +2752,46 @@ function districtFinish(shader) {
    vec2 q=abs(p-.5);
    float detail=1.-smoothstep(.04,.42,max(avScale.x,avScale.y));
    vec3 paint=diffuseColor.rgb;
-   if(surface==15.){
+   if(surface==16.||surface==17.){
+     // Barred casements. The paired arched lights are common on the
+     // older two-storey homes around Curagua. All dimensions are local.
+     bool arch=surface==17.;
+     float x=arch?abs(fract(p.x*2.)-.5):q.x;
+     float radius=arch?.299:.265;
+     float top=arch?.646+.177*sqrt(max(0.,1.-x*x/(radius*radius))):.784;
+     float edge=max(x-radius,max(.276-p.y,p.y-top));
+     float phase=fract(dot(floor(st),vec2(.381,.751)));
+     float inset=1.-smoothstep(-.014,.005+avScale.x,edge);
+     float bars=abs(fract(x*(arch?13.:21.))-.5);
+     float iron=1.-smoothstep(.042,.084+avScale.x*4.,bars);
+     iron=mix(iron,.13,smoothstep(.008,.046,avScale.x));
+     vec3 glass=mix(vec3(.025,.05,.062),vec3(.147,.205,.24),phase);
+     if(phase>.56&&p.y<phase*.6+.19)glass=mix(glass,vec3(.43,.35,.24),.54);
+     glass*=.51+.49*smoothstep(.0,.14,top-p.y);
+     vec3 grille=arch?vec3(.66,.65,.6):vec3(.29,.277,.24);
+     glass=mix(glass,grille,max(iron,1.-smoothstep(.006,.015+avScale.y,q.y)));
+     float trim=1.-smoothstep(.013,.025+avScale.x,abs(edge));
+     paint*=.84+.16*smoothstep(.01,.14,p.y)-.14*smoothstep(.88,1.,p.y);
+     paint=mix(paint,glass,inset*detail);
+     paint=mix(paint,vec3(.74,.713,.64),trim*detail);
+     if(x<radius+.046&&abs(p.y-.25)<.017)paint*=1.-.48*detail;
+   }else if(surface==18.||surface==20.){
+     // Paired steel leaves with slats or an open grille at the top.
+     float rib=fract(st.y*17.);
+     float lip=1.-smoothstep(.055,.12+avScale.y*6.,rib);
+     paint*=.79+.19*rib-.37*lip*detail;
+     if(surface==20.&&p.y>.68){
+       float post=abs(fract(st.x*12.)-.5);
+       float bars=1.-smoothstep(.061,.084+avScale.x*3.,post);
+       paint=mix(vec3(.029,.038,.043),paint,mix(bars,.15,smoothstep(.02,.07,avScale.x)));
+     }
+     if(q.x>.474||q.y>.477||abs(p.y-.68)<.012)paint*=.52;
+     paint*=.67+.33*smoothstep(.0,.31,p.y);
+   }else if(surface==19.){
+     // Hollow clay ventilation blocks over privacy walls.
+     float cut=1.-smoothstep(.275,.361+avScale.y,max(q.x,q.y));
+     paint*=1.-.84*mix(.34,cut,detail);
+   }else if(surface==15.){
      // Recessed, barred openings on the low-rise street fronts. Integrate
      // the steelwork at pixel scale so the pattern fades in a moving car.
      float span=max(.001,avScale.x*15.);
@@ -2822,7 +2861,7 @@ function districtFinish(shader) {
      float wet=smoothstep(.64,.985,wall.y+drip*.26);
      float joint=1.-smoothstep(.0,.018+avScale.x, min(p.x,1.-p.x));
      paint*=1.-.17*joint*detail;
-     paint=mix(paint,paint*vec3(.14,.16,.12),wet*(.19+.72*drip));
+     paint=mix(paint,paint*vec3(.14,.16,.12),wet*(.063+.087*drip));
      #endif
    }else if(surface==7.){
      // Individually framed clear blue curtain wall units.
@@ -3056,7 +3095,8 @@ function drawDistrict(block, model, ox, oz, { solid, walls }, street) {
       const corners = [at(a, low), at(b, low), at(b, eaves), at(a, eaves)]
       const site = facadeSites.get(block)
       const campus = campusWalls.get(block)
-      if (site || campus) {
+      const tower = model.index === 25759 || model.index === 25777
+      if (site || campus || tower) {
         const dx = (b.x - a.x) / len,
           dz = (b.y - a.y) / len
         const face = (d, h, f = 0) => [
@@ -3064,6 +3104,10 @@ function drawDistrict(block, model, ox, oz, { solid, walls }, street) {
           h,
           z + a.y + d * dz + dx * f * winding,
         ]
+        if (tower) {
+          residentialTower(model.index, solid, face, len, low, eaves, levels, street)
+          continue
+        }
         if (campus) {
           teachingFace(campus, solid, face, len, low, eaves, street)
           continue
@@ -7141,11 +7185,22 @@ function unareEdge(panel, len, h, tint, levels, street) {
 
 // Industrial parcels have high masonry bases, clerestory windows and
 // sheet-metal loading doors. Reuse the building's opaque batch.
-function warehouseEdge(panel, len, h, seed, street) {
+function warehouseEdge(solid, at, panel, len, h, seed, street, survey) {
   const siding = [0xc4b59b, 0xbbc0bc, 0xc5bfb1, 0x9d9584][seed % 4]
-  panel(0, len, 0, h, 0, siding)
+  cladding(
+    solid,
+    at,
+    0,
+    len,
+    0,
+    h,
+    0,
+    survey?.wall ?? siding,
+    survey?.material === 'metal' ? 4 : 9,
+    len / 4
+  )
   if (!street || len < 2) return
-  const steel = [0x665956, 0x535d5b, 0x775749][seed % 3]
+  const steel = [0x243e65, 0x335282, 0x535d5b, 0x70695e, 0x38546c][seed % 5]
   panel(0, len, 0, h * 0.26, 0.02, 0x94816b)
   panel(0, len, h - 0.26, h + 0.16, 0.08, steel)
   if (len < 6 || h < 3.3) return
@@ -7154,9 +7209,7 @@ function warehouseEdge(panel, len, h, seed, street) {
   const door = Math.min(h * 0.86, 4.7)
   for (let centre = 4.6; centre < len - 3; centre += 23) {
     panel(centre - 2.91, centre + 2.91, 0, door + 0.12, 0.08, steel)
-    panel(centre - 2.74, centre + 2.74, 0, door, 0.1, 0x82837b)
-    for (let y = 0.38; y < door - 0.08; y += 0.44)
-      panel(centre - 2.74, centre + 2.74, y, y + 0.047, 0.12, 0x54534a)
+    cladding(solid, at, centre - 2.74, centre + 2.74, 0, door, 0.1, steel, 18, 2)
   }
 }
 
@@ -7190,7 +7243,12 @@ const vergeRuns = [
   [1511, -351, 1647, -397, 0xa7795e, 1.3],
 ]
 // The side sign points away from the road and into the factory yard.
-for (const [x, z, u, v, side] of yardFrontages) vergeRuns.push([x, z, u, v, 0xb2a38c, 3.2, side])
+for (const [x, z, u, v, side] of yardFrontages) {
+  // The glazed street frontage of C.C. Suata is visible from Neverí.
+  // Omit the two estimated masonry walls in front of the shopping centre.
+  if ((x === -4156.1 && z === 1678.1) || (x === -4220.5 && z === 1641.6)) continue
+  vergeRuns.push([x, z, u, v, 0xb2a38c, 3.2, side])
+}
 const vergeWalls = new Map()
 for (const [x, z, u, v, color, height, yard = 0] of vergeRuns) {
   const length = hyp(u - x, v - z)
@@ -16912,16 +16970,27 @@ const campusViews = [
 ]
 for (const [id, name, x, z, tx, tz, pitch, kind] of [
   ...campusViews.map((row) => (row.length === 7 ? [...row, 'school'] : row)),
+  ['campo-b', 'Campo B · Carrera Colombia', 940.2, -1599.2, 951.8, -1604.1, 0.081],
+  ['chilemex', 'Chilemex · Avenida Estados Unidos', 716.7, -1143.5, 726, -1153.5, 0.056],
+  ['villa-alianza', 'Villa Alianza · Calle Filadelfia', 1218, -783.7, 1206.9, -771.9, 0.05],
+  ['los-olivos', 'Los Olivos · Carrera España', 1780, 1379.2, 1766.3, 1387, 0.056],
+  ['suata', 'C.C. Suata', -4162, 1625, -4190, 1660, 0.087, 'market'],
+  ['samanes-plaza', 'Residencias Los Samanes Plaza', -1332, 877, -1357, 843, 0.346, 'building'],
+  ['residencias-303', 'Residencias 303', 438.3, 57.1, 486, 40, 0.328, 'building'],
+  ['curagua', 'Curagua · Avenida Principal', -5429.6, 2941, -5425.5, 2946, 0.083],
+  ['calle-unare', 'Unare · Avenida 04', -3948, 2680, -3972, 2666, 0.049],
   ['churuata', 'La Churuata · Carrera Roma', 445, 1164, 458, 1114, 0.29],
   ['villa-asia', 'Villa Asia · Carrera Pekín', 548, 1392, 511, 1364, 0.056],
   ['kamarata', 'Kamarata · Carrera Formosa', 622, 1239.9, 648, 1200, 0.29],
   ['atlantico', 'Residencias Atlántico · Calle Mediterráneo', 727, 1774, 698, 1721, 0.25],
   ['karuay', 'Residencias Karuay · Fachada sur', 882, 1160, 904, 1094, 0.245],
 ]) {
-  // Preserve the amphitheatre's original map pin. The pedestrian camera
-  // looks past the lawn at the stage, which has different coordinates.
-  const point =
-    id === 'ucab-patio' ? landmarks.find((p) => p[0] === name) : [name, tx, tz, kind ?? 'residential']
+  // Use the same map pin as search, even where the camera aims past
+  // the entrance towards the upper storeys or a campus courtyard.
+  const entry = kind === 'building' && [...districtModels].find(([, model]) => model.name === name)
+  const point = entry
+    ? districtPoint(...entry)
+    : (landmarks.find((p) => p[0] === name) ?? [name, tx, tz, kind ?? 'residential'])
   secondaryViews.set('#' + id, point)
   approaches[name] = [x, z, tx, tz]
   landmarkPitch.set(name, pitch)
@@ -24398,6 +24467,16 @@ function fascia(name, kind) {
   )
 }
 function paintFascia(c, x, y, name, kind) {
+  if (name === 'Residencias Los Samanes Plaza') {
+    c.fillStyle = '#eee3bf'
+    c.fillRect(x, y, 256, 64)
+    c.fillStyle = '#563c30'
+    c.font = 'bold 31px Georgia'
+    c.fillText('LOS SAMANES', x + 128, y + 19, 232)
+    c.font = 'bold 24px Georgia'
+    c.fillText('P L A Z A', x + 128, y + 47, 176)
+    return
+  }
   const [bg, fg, accent] = fascia(name, kind)
   c.fillStyle = bg
   c.fillRect(x, y, 256, 64)
@@ -25213,7 +25292,7 @@ function residentialEdge(block, x, z) {
       const dx = p[i + 2] - p[i],
         dz = p[i + 3] - p[i + 1],
         len = hyp(dx, dz)
-      if (len < 6.6 || len > 32) continue
+      if (len < 4.8 || len > 32) continue
       const a = (p[i] + p[i + 2]) * 0.5,
         b = (p[i + 1] + p[i + 3]) * 0.5
       const u = road.x - a,
@@ -25320,88 +25399,6 @@ function villaFront(solid, at, panel, len, h, seed, ox, oz) {
   )
 }
 
-// Low-rise streets outside the modelled apartment blocks. Use one
-// road-facing wall per building. The short rain hood and balcony project
-// from the wall, but the gate stays on the existing collision plane.
-const unarePaint = [0xe5c594, 0xdba088, 0xabc7b7, 0xeeeadb, 0xddd1b0, 0x9fbcbf]
-const castillitoPaint = [0xefe3c7, 0xd9c3aa, 0xe6d4c1, 0xc1ccbb, 0xdfbb9c, 0xe3d5ba]
-const saltosPaint = [0xf3e3be, 0xe3d6bb, 0xf7edd4, 0xeee5cb, 0xd7c9b7, 0xdfc6a6]
-
-function neighbourhoodFront(solid, at, panel, len, h, seed, x, z, roof, street) {
-  const west = x < -1650
-  const colours = west ? unarePaint : z < -900 ? castillitoPaint : saltosPaint
-  const paint = colours[(seed >>> 3) % colours.length]
-  const metal = west && seed % 4 === 0 ? 0x428a88 : [0x495356, 0x664d42, 0xc9c6b7, 0x52534a][seed % 4]
-  const upper = h >= 5.4
-  const height = upper ? 3 : h
-  const lintel = Math.min(height - 0.34, 2.52)
-  const gate = Math.min(len * 0.49, seed % 3 ? 3.32 : 4.55)
-  const left = seed % 2 === 0
-  const l = left ? 0.24 : len - gate - 0.24,
-    r = l + gate
-  const a = left ? r + 0.22 : 0.22,
-    b = left ? len - 0.22 : l - 0.22
-  const textured = (u, v, y1, y2, d, colour, slot, repeats, levels = 1) =>
-    uvQuad(
-      solid,
-      at(u, y1, d),
-      at(v, y1, d),
-      at(v, y2, d),
-      at(u, y2, d),
-      colour,
-      -slot * 256 - 0.01,
-      0.01,
-      -repeats + 0.02,
-      levels - 0.02
-    )
-  textured(0, len, 0, height, 0, paint, 9, len / 3)
-  textured(l, r, 0.04, lintel, 0.045, metal, 4, gate / 3)
-  const enclosed = x > 1100 && seed % 3 === 1
-  if (!enclosed)
-    textured(a, b, 0.93, lintel - 0.1, 0.039, metal, 15, Math.max(1, Math.round((b - a) / 3.45)))
-  if (upper)
-    textured(
-      0,
-      len,
-      height,
-      h,
-      0,
-      paint,
-      1,
-      Math.max(2, Math.round(len / 3.15)),
-      Math.round((h - height) / 3.1)
-    )
-  if (!street) return
-  const base = west && seed % 3 === 0 ? 0xb56b53 : 0x918471
-  panel(a - 0.22, b + 0.22, 0, west ? 0.72 : 0.36, 0.034, base)
-  panel(l - 0.09, r + 0.09, lintel, lintel + 0.1, 0.1, 0x625c51)
-  for (const t of [l, r]) panel(t - 0.105, t + 0.105, 0, lintel + 0.18, 0.13, paint)
-  if (!enclosed) panel(a - 0.05, b + 0.05, 0.84, 0.94, 0.17, 0xd4cbb6)
-  // Alternating flat concrete eyebrows, ribbed tiles and narrow upper
-  // galleries follow the same street bearing as the sliding gate.
-  const gallery = upper && west && seed % 3 !== 0
-  const d = gallery ? 0.92 : seed % 3 ? 0.58 : 0.39
-  const y = gallery ? height : lintel + 0.17
-  const c = gallery ? paint : roof
-  uvQuad(
-    solid,
-    at(0, y + (gallery ? 0 : 0.2)),
-    at(len, y + (gallery ? 0 : 0.2)),
-    at(len, y, d),
-    at(0, y, d),
-    c,
-    -1280.01,
-    0.01,
-    -len * 4.1,
-    2.98
-  )
-  panel(0, len, y - 0.13, y, d, c)
-  if (gallery) {
-    panel(0, len, y + 0.84, y + 0.91, d, metal)
-    for (let t = 0.12; t < len; t += 1.62) panel(t, t + 0.056, y, y + 0.84, d, metal)
-  }
-}
-
 function buildBlock(block, ox, oz, surfaces, street = false) {
   if (signatureBuilding(block)) return
   const { walls, solid, shops, signs } = surfaces
@@ -25425,13 +25422,15 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
   const campus = campusWalls.get(block)
   const site = facadeSites.get(block)
   const unare = unareColours.get(block)
+  const survey = surveyedFacades.get(block)
   const warehouse =
-    mx < -2140 &&
+    (mx < -2140 || survey?.use === 'industrial') &&
     !front &&
     !site &&
     !district &&
     !retailByBlock.has(block) &&
-    cell(mx, mz)[2].some(([kind, ring]) => kind === 4 && inside(mx, mz, ring))
+    (survey?.use === 'industrial' ||
+      cell(mx, mz)[2].some(([kind, ring]) => kind === 4 && inside(mx, mz, ring)))
   const h = loeflingTowers.has(block)
     ? height
     : district
@@ -25470,13 +25469,29 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     style < 2
       ? [0xece7e2, 0xb5d0d4, 0xe2ede7, 0xe7d2bb, 0xd5dcce, 0xeac4ae, 0xfffbf7][seed % 7]
       : [0xf3e5d6, 0xe1ebee, 0xf8f5e8, 0xf5e1bf, 0xe1d8cb][seed % 5]
+  const retail = retailByBlock.get(block)
+  const plainHome = !campus && !district && !site && !unare && !front && !retail && !commercial
+  const apartments = plainHome && guayanaApartments.get(block)
+  const home =
+    plainHome &&
+    !warehouse &&
+    !school &&
+    !apartments &&
+    !loeflingTowers.has(block) &&
+    inPlayArea(mx, mz)
+      ? housingFinish(block, mx, mz, seed)
+      : null
+  const walkUp = home && (survey?.use === 'apartments' || height > 9.5)
   const roof = campus
     ? campus.roof
     : unare
       ? 0x969696
-      : h <= 7 && !commercial && !warehouse
-        ? localRoof(seed, coverAt(mx, mz))
-        : lightRoof[seed % 6]
+      : (survey?.roof ??
+        (home?.tiled && !walkUp
+          ? home.tile
+          : h <= 7 && !commercial && !warehouse
+            ? localRoof(seed, coverAt(mx, mz))
+            : lightRoof[seed % 6]))
   const ring = []
   for (let i = 0; i < p.length - 2; i += 2) ring.push(new THREE.Vector2(p[i] - ox, p[i + 1] - oz))
   if (district) drawDistrict(block, district, ox, oz, surfaces, street)
@@ -25484,6 +25499,8 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     roofCache.set(block, THREE.ShapeUtils.triangulateShape(ring.slice(), []))
   const pitched =
     !campus &&
+    !walkUp &&
+    !home?.modern &&
     height <= 6.5 &&
     !warehouse &&
     !commercial &&
@@ -25493,12 +25510,39 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     b - t < 29
   const emitRoof = solid.roofTriangle ?? solid.tri
   if (!district && pitched) {
-    const peak = [mx - ox, h + Math.min(3, (r - l) * 0.23), mz - oz]
-    ring.forEach((p, i) => {
-      const q = ring[(i + 1) % 4]
-      const lit = (q.x - p.x) * 0.75 + (q.y - p.y) * 0.67
-      emitRoof([p.x, h, p.y], [q.x, h, q.y], peak, lit < 0 ? roof : shadedRoof(roof))
-    })
+    // A short ridge follows the long axis. Keep a single peak on skew
+    // parcels where a ridge might extend outside the surveyed outline.
+    const offset = ring[0].distanceTo(ring[1]) < ring[1].distanceTo(ring[2]) ? 1 : 0
+    const [a, b, c, d] = ring.map((_, i) => ring[(i + offset) % 4])
+    const span = Math.min(a.distanceTo(d), b.distanceTo(c))
+    const rise = Math.min(1.65, span * 0.166)
+    const ridge = (f) => [
+      ((a.x + d.x) * (1 - f) + (b.x + c.x) * f) * 0.5,
+      h + rise,
+      ((a.y + d.y) * (1 - f) + (b.y + c.y) * f) * 0.5,
+    ]
+    const regular =
+      Math.abs((b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x)) >
+      0.87 * a.distanceTo(b) * a.distanceTo(d)
+    const hip = Math.min(0.39, (0.48 * span) / Math.max(0.1, a.distanceTo(b)))
+    const start = ridge(hip),
+      end = ridge(1 - hip)
+    const long =
+      home &&
+      regular &&
+      inside(start[0] + ox, start[2] + oz, p) &&
+      inside(end[0] + ox, end[2] + oz, p)
+    const peak = [mx - ox, h + rise, mz - oz]
+    const corners = long ? [start, end, end, start] : [peak, peak, peak, peak]
+    const base = [a, b, c, d].map((v) => [v.x, h, v.y])
+    for (let j = 0; j < 4; j++) {
+      const next = (j + 1) % 4,
+        u = base[j],
+        v = base[next]
+      const col = (v[0] - u[0]) * 0.75 + (v[2] - u[2]) * 0.67 < 0 ? roof : shadedRoof(roof)
+      emitRoof(u, v, corners[next], col)
+      if (corners[j] !== corners[next]) emitRoof(u, corners[next], corners[j], col)
+    }
   }
   // Low corrugated annexes punctuate flat residential roofs. Keep them
   // within the outline and omit them entirely from the street scene.
@@ -25525,20 +25569,8 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
       const [a, b, c] = face.map((k) => [ring[k].x, h, ring[k].y])
       emitRoof(a, b, c, roof)
     }
-  const retail = retailByBlock.get(block)
-  const plainHome = !campus && !district && !site && !unare && !front && !retail && !commercial
-  const apartments = plainHome && guayanaApartments.get(block)
-  const villa = mx > -330 && mx < 1980 && mz > 765 && mz < 2020
   const gateEdge =
-    plainHome &&
-    !warehouse &&
-    !school &&
-    !apartments &&
-    height <= 9.5 &&
-    height >= 3 &&
-    r - l < 44 &&
-    b - t < 44 &&
-    inPlayArea(mx, mz)
+    home && !walkUp && height <= 9.5 && height >= 3 && r - l < 44 && b - t < 44
       ? residentialEdge(block, mx, mz)
       : -1
   const baysByEdge = tenantBays.get(block)
@@ -25583,10 +25615,32 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
       )
       continue
     }
+    if (block === city.blocks[24472]) {
+      suataFront(surfaces, at, panel, side, len, h, i, street)
+      continue
+    }
+    if (walkUp) {
+      walkUpFace(
+        solid,
+        at,
+        panel,
+        len,
+        h,
+        Math.max(1, Math.round(height / 3.1)),
+        home,
+        survey?.compound,
+        street
+      )
+      continue
+    }
     if (i === gateEdge) {
-      if (street && villa && height >= 3.2 && height <= 8)
+      if (street && home.place === 'Villa Asia' && len >= 6.6 && height >= 3.2 && height <= 8)
         villaFront(solid, at, panel, len, h, seed, ox, oz)
-      else neighbourhoodFront(solid, at, panel, len, h, seed, mx, mz, roof, street)
+      else neighbourhoodFront(solid, at, panel, len, h, home, street, ox, oz, surfaces.leaves)
+      continue
+    }
+    if (home) {
+      houseWall(solid, at, len, h, home, i, street)
       continue
     }
     if (unare) {
@@ -25594,7 +25648,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
       continue
     }
     if (warehouse) {
-      warehouseEdge(panel, len, h, seed, street)
+      warehouseEdge(solid, at, panel, len, h, seed, street, survey)
       continue
     }
     const tenants = baysByEdge?.get(i)
@@ -25641,7 +25695,7 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
         at(len, base),
         at(len, h),
         at(0, h),
-        tint,
+        survey?.wall ?? tint,
         128 * style + phase + 0.01,
         0.005,
         style === 6
@@ -25695,7 +25749,8 @@ function buildBlock(block, ox, oz, surfaces, street = false) {
     }
     if (len < 3) continue
     if (street && district && district.edge === i && !front && h >= 2.9) {
-      districtDoor({ model: district, at, panel, len, h, side, solid, signs, storefront })
+      if (district.index === 25759) samanesEntry(surfaces, at, panel, side, len, district.sign)
+      else districtDoor({ model: district, at, panel, len, h, side, solid, signs, storefront })
     }
     if (district && !front && !mall && !orinokia) continue
     if (street || h > 11) {
@@ -26742,6 +26797,605 @@ function applyHeightCorrections(data, blocks) {
   return count
 }
 const adjustedHeightCount = applyHeightCorrections(heightCorrections, city.blocks)
+
+</script>
+    <script>
+// tools/facade_survey.py · © OpenStreetMap contributors (ODbL)
+const facadeSurvey = [["retail",null,null,null,null,[1,35,1,1,1,1,1,1,9,1,4,57,36,1,1,2,1,123,8,1,1,1,2,1,1,1,1,1,1,1,1,1,1,3,1,2,1,1,1,11,17,37,1,1,22,1,3,1,74,86,2,1,4,152,1,1,15,4,398,1,1,1,14995,7978,16,42,5,1,6,1,3,2,1,3,3,4,1,1,1,2,1,1,1,2,1,1,5,7,2,2,1,2,2,20,6,2,1,6,23,1,2,8,3,3,2,1,1,6,8,2,1,1,1,1,2,2,13,1,1,1,12,2,1,64,2,1,2,5,9,5,13,1,5,1,4,1,1,1,1,14,1,1,1,1,28,1,1,1,1,1,1,1,1,1,1,1,2,24,11,6,1,5,8,3,1,6,2,1,2,9,3,2,1,1,1,1,1,1,1,1,2,2,3,120,3,3,1,1,2,2,3,1,1,2,2,1,1,1,1,1,2,1,1,1,1,1,3,1,1,1,1,1,5,1,1,1,28,5,3,1,1,1,2,6,2,1,3,1,1,1,2,2,2,3,1,1,1,1,1,1,2,1,6,4,2,2,2,30,3,1,1,1,3,1,2,1,6,3,2,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,2,3,2,1,1,4,12,15,1,1,21,42,1,289,1,3,9,9,22,12,56,87,8,12,82,16,10,1,1,1,1,1,1,1,1,1,4,4,14,6,1,6]],[null,14926281,14606046,null,null,[3]],["industrial",null,null,null,null,[7,282,21,264,23915,274,1,2,1,18,88,4,58,92,2,1,1,2,80,1,6,569,1,1,1,1,1,1,1,1,1,1,1,44,1,1,2]],["apartments",null,null,null,null,[14,1,8,5,1,3,11,1,1,1,1,42,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,61,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,25,1,1,1,1,53,3,72,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,14,2,15,1,1,1,1,1,1,1,1,12,1,1,1,1,1,1,1,1,1,12,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,11313,12252,42,1,1,1,1,1,3,1,1,3,1,1,2,6,3,1,7,17,2,1,2,11,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,19,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,6,1,1,2,10,1,1,1,1,2,2,1,1,1,1,12,1,1,1,1,1,1,1,3,6,2,28,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,8,2,37,1,2,3,1,1,4,1,1,1,1,1,1,1,1,1,5,1,3,1,33,41,1,1,1,1,1,1,1,1,1,1,1,5,6,3,3,1,1,1,3,2,3,5,1,2,4,18,194,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,3,48,2,2,4,4,1,1,1,3,1,1,1,1,1,1,1,1,1,1,1,16,6,2,2,5,71,342,3,5,1,6,1,4,1,1,6,1,3,1,1,17,3,1,1,1,7,1,1,1,3,2,1,15,22,1,1,1,1,1,1,1,1,1,6,2,3,1,1,1,1,11,1,16,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,2,2,1,1,6,1,2,1,1,1,1,1,1,1,1,5,1,2,1,1,22,1,12,1,9,1,5,1,1,1,1,1,1,1,1,1,1,1,1,5,1,11,1,1,5,3,1,9,2,1,22,3,41,1,1,3,2,19,1,1,1,1,1,1,1,1,10,1,1,2]],["house",null,null,null,null,[16,1,24056,2,6,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,36,1,1,1,3,2,1,1,1,1,1,1,1,1,1,1,1,112,231,2,118,181,1,45,9,113,23,132,1,2,1,1,1,4,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,2,1,3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,3,1,1,1,2,1,1,1,1,1,2,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,475]],[null,15919025,14606046,"concrete",null,[27]],[null,15790320,6659177,"concrete",null,[30]],["retail",15130519,15455147,null,null,[31]],["retail",11188927,11188927,"glass",null,[34]],[null,13753824,11238212,"concrete",null,[35]],["apartments",null,null,null,"rio",[114,1,1,1,1,1,1]],["apartments",null,null,null,"ventuari",[249,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],["commercial",null,null,null,null,[278,1,1,1,20,1,3,166,59,41,23555,2,29,41,3,7,91,12,83,11,3,159,1,1,4,5,4,8,5,1,2,5,24,2,147,2,93,35,27,12,4,6,88,69,3,1,499]],["apartments",null,null,null,"guayana",[311,1,1,1,2,1,1,1]],[null,null,null,null,"guayana",[315,54371]],["apartments",12374454,null,null,null,[11873]],["industrial",12357519,12357519,null,null,[24053,1,5,1,1,6,2,1,1]],[null,15308410,15308410,null,null,[24055,1,1,1,10,4,37556]],[null,12211667,12211667,null,null,[24066]],["apartments",15905447,null,null,null,[24189]],["apartments",15921906,null,null,null,[24439]],["retail",null,null,null,"ventuari",[24615]],["retail",null,null,"concrete",null,[24626,793,12,2,13,3,1,126,1,1,24,1]],[null,14935011,null,null,null,[24913,1]],[null,16250871,16757884,"concrete",null,[25076]],[null,16742998,15395562,"concrete",null,[25077]],[null,16250871,16742998,"concrete",null,[25078]],[null,16250871,15395562,"concrete",null,[25079]],[null,16742998,15395562,"brick",null,[25080]],[null,10724259,null,"concrete",null,[25363,1,1]],[null,16753538,13948116,"concrete",null,[25366]],[null,15450739,13948116,"concrete",null,[25368,1,2,1]],[null,11652157,13948116,"concrete",null,[25400]],["retail",null,15455147,"concrete",null,[25409,35]],["retail",null,16444892,"concrete",null,[25410]],[null,null,13749163,"concrete",null,[25412]],[null,null,11752734,"metal",null,[25413,1]],[null,null,16444892,"metal",null,[25415]],["retail",null,null,"metal",null,[25416,1,1,37,10,1,1,1,1,1,1,1,1,1,1,1,1,118,86,1,33,1,1,1,2,1,1,1,7,7946,1,1,1,2]],[null,null,null,"concrete",null,[25430,2,6,14,2,10,14,1,12,1,1,1,85,3,4,1,1,1,1,8,1,1,1,3,1,98,7977]],[null,16756615,null,"concrete",null,[25441]],["retail",null,14579547,"concrete",null,[25445,2]],[null,8542513,8542513,null,null,[25448]],[null,16108718,14579547,"concrete",null,[25453,363,1,1,1,1,1,2,1,1,1,1,1,1,6,1,1,1,1,1,8,1,1,1,1,1,1]],["retail",12231821,16445145,"concrete",null,[25456]],[null,6909565,null,"glass",null,[25457]],[null,13750737,13078143,"concrete",null,[25459]],[null,15559993,null,"brick",null,[25461,1]],[null,16770700,null,"concrete",null,[25496]],[null,14155686,null,"concrete",null,[25498]],[null,11776947,null,"concrete",null,[25499]],[null,15333335,null,"concrete",null,[25505]],[null,14016493,null,"concrete",null,[25517,1]],[null,null,5808474,null,null,[25541]],[null,16760767,9868950,"concrete",null,[25553]],[null,14548927,9868950,"concrete",null,[25555,11]],[null,null,null,"metal",null,[25591,1,1,1,2,1,71,1,36,8035]],["retail",11979739,9079434,"glass",null,[25622]],[null,14082986,14606046,"concrete",null,[25623]],[null,6732249,14606046,"glass",null,[25624]],[null,6732249,15110771,"glass",null,[25625]],["retail",6732249,9079434,"glass",null,[25627]],[null,8436332,14606046,"concrete",null,[25629]],[null,10800285,16108442,"concrete",null,[25634]],[null,15912601,14058612,"concrete",null,[25663]],[null,14737632,14737632,"concrete",null,[25673,1]],[null,14074294,14606046,"concrete",null,[25680]],[null,14926228,16108442,"concrete",null,[25683,1]],[null,16245943,16108442,"concrete",null,[25686]],[null,null,null,"brick",null,[25701]],[null,15790320,14606046,"concrete",null,[25702]],[null,15585202,9079434,"concrete",null,[25704]],[null,14079702,9079434,"concrete",null,[25707]],[null,14737632,14606046,"glass",null,[25709]],[null,14725762,9079434,"concrete",null,[25725]],[null,14594691,14606046,"concrete",null,[25726]],[null,4230857,6659177,"glass",null,[25727]],[null,13745313,14606046,"concrete",null,[25728]],[null,16445389,6659177,"concrete",null,[25729]],[null,14715491,9079434,"concrete",null,[25731]],[null,13754584,6659177,"concrete",null,[25732]],[null,15921906,14606046,"concrete",null,[25733]],["apartments",12105374,14606046,"concrete",null,[25757,1]],["apartments",13734515,14606046,"concrete",null,[25760]],[null,15263960,null,null,null,[25762]],[null,null,14386546,null,null,[25763]],["retail",null,14386546,null,null,[25764]],[null,13426362,14606046,"concrete",null,[25774]],["retail",14074812,14606046,"brick",null,[25775,1]],[null,14074812,14606046,"brick",null,[25777]],[null,14074812,16108442,"brick",null,[25779]],["apartments",14871498,null,null,null,[25789,1]],["house",14935011,null,null,null,[25791]],["apartments",15131336,null,null,null,[25792]],["apartments",15069412,null,null,null,[25793]],[null,8697179,null,"concrete",null,[25811,1,1,1,1]],[null,16108718,null,"concrete",null,[25822,8,1,1,1,1,7,1,1,1,1,1,1,8,1,1,1,1,1,1,1,1,1,1]],[null,null,15263976,"concrete",null,[25866]],[null,13750731,null,"concrete",null,[25867,1,1,1]],[null,null,null,null,"olivos",[26009,286,92,513,2652,600,2920,398,25705,423,112,835,81,565,38,1114,579,885,59,867,876,2177,359,81,65,1758,18,97,108,1193,99,156,269,860,258]],[null,null,null,null,"nautica",[26133,41,1027,511,11,608,482,25,117,282,965,71,1963,355,223,241,416,24470,730,123,394,641,140,158,51,760,366,153,284,28,749,294,598,2288,91,42,729,186,106,790,237,50,60,215,74,395,147,143,755,150,137,933,40,1318,748,1184]],[null,null,null,null,"rio",[26256,8,20,308,49,362,2046,1227,1895,37854,490,2554,484,706,1628]],[null,null,null,null,"ventuari",[41805,2517,11100,6248,9650,337,632,168,788,834,14,142,526,138,189,204,29,171,146,28,42]]]
+
+</script>
+    <script>
+// Exterior attributes matched offline. Share the same record across all blocks
+// with this finish. Missing observations stay separate from district estimates.
+const surveyedFacades = new WeakMap()
+for (const [use, wall, roof, material, compound, gaps] of facadeSurvey) {
+  const record = { use, wall, roof, material, compound }
+  let id = 0
+  for (const gap of gaps) {
+    id += gap
+    surveyedFacades.set(city.blocks[id], record)
+  }
+}
+
+// Place points choose a family of finishes, never an individual address.
+// Cache by footprint so streaming either camera uses exactly the same family.
+const housingDistricts = landmarks.filter((p) => p[3] === 'district')
+const localFinishes = new WeakMap()
+const wallPaint = {
+  campo: [0xb45c3f, 0xbd6a4f, 0xd07d61, 0xf2e8d6, 0xf0dbbe, 0xe9e2d6],
+  garden: [0xf1ede2, 0xeee9dd, 0xe9d4b7, 0xdedfd9, 0xf8f6ed, 0xd1c2af],
+  clay: [0xc68461, 0xc88f6d, 0xddd1b7, 0xc69772, 0xe7d6af, 0xf2e6d2],
+  arc: [0xf7f2df, 0xf2e6d5, 0xefece6, 0xdac3a4, 0xf2e8d3, 0xeee5d7],
+  row: [0xeacb93, 0xe1b274, 0xd0a16a, 0xe8c17f, 0xeac179, 0xd7aa67],
+  mixed: [0xe9c594, 0xdba088, 0xbad0bc, 0xf0ebde, 0xdcd4b8, 0xa4c8c6],
+  coastal: [0xe4ddcb, 0xebe3cd, 0xd9c9ae, 0xefe9dc, 0xbad2c8, 0xcdd3d8],
+}
+function housingFinish(block, x, z, seed) {
+  let style = localFinishes.get(block)
+  if (style) return style
+  const survey = surveyedFacades.get(block)
+  let place = '',
+    best = Infinity
+  for (const [name, u, v] of housingDistricts) {
+    const dd = (x - u) ** 2 + (z - v) ** 2
+    if (dd < best) {
+      best = dd
+      place = name
+    }
+  }
+  const compound = survey?.compound
+  let family = 'coastal'
+  if (compound === 'guayana') family = 'row'
+  else if (place === 'Campo B de Ferrominera') family = 'campo'
+  else if (compound === 'rio' || place === 'Río Aro') family = 'clay'
+  else if (compound === 'nautica' || place === 'Curagua' || place === 'Río Negro') family = 'arc'
+  else if (
+    compound === 'olivos' ||
+    /Chilemex|Los Olivos|Los Saltos|Villa Alianza|Sector Chile|Sector México|Los Mangos|La Cornisa/.test(
+      place
+    )
+  )
+    family = 'garden'
+  else if (x < -1650) family = 'mixed'
+  const variant = (seed * 2654435761) >>> 0
+  const palette = (variant >>> 9) % 6
+  const terrace = family === 'campo' && block[0] >= 5.4 && variant % 3 !== 2
+  const paint =
+    survey?.wall ??
+    wallPaint[family][terrace ? palette % 3 : family === 'campo' ? 3 + (palette % 3) : palette]
+  const brick = survey?.material
+    ? survey.material === 'brick'
+    : terrace || (family === 'clay' && palette < 4)
+  const modern =
+    family === 'garden' || family === 'campo' || (family === 'coastal' && variant % 5 === 1)
+  const arch = family === 'arc' && compound !== 'nautica' && (variant >>> 6) % 3 !== 1
+  const tiled =
+    compound === 'nautica' || (!modern && family !== 'clay' && (family === 'arc' || variant % 5 < 2))
+  const metal =
+    family === 'arc' || family === 'row'
+      ? 0xe2dfd2
+      : [0x484c49, 0x55473d, 0xdbd6c8, 0x384045, 0x77635a, 0x58726c][(variant >>> 17) % 6]
+  const tile = [0xac543c, 0xa85a3f, 0xbb7051, 0xc18064][(variant >>> 8) % 4]
+  style = { place, terrace, paint, brick, modern, arch, tiled, metal, tile, family, variant }
+  localFinishes.set(block, style)
+  return style
+}
+
+// Shared UV convention for the solid batch. Each 256-unit band selects
+// one material in the district shader. Margins keep edge pixels in the band.
+function cladding(solid, at, l, r, base, cap, d, tint, slot, panes = 1, rows = 1, phase = 0) {
+  uvQuad(
+    solid,
+    at(l, base, d),
+    at(r, base, d),
+    at(r, cap, d),
+    at(l, cap, d),
+    tint,
+    -slot * 256 - 0.006 - phase,
+    0.006,
+    -Math.min(254 - phase, panes) + 0.012,
+    rows - 0.012
+  )
+}
+
+function houseWall(solid, at, len, h, style, edge, street) {
+  const { paint, brick, variant } = style
+  const floors = Math.max(1, Math.round(h / 3.6))
+  // Keep the blank party walls, occasional ventilation panel or smaller
+  // side windows seen behind the garden wall. Avoid repeated shop textures.
+  const blank = len < 3.4 || ((variant >>> 4) + edge) % 4 === 0
+  const slot = blank ? (brick ? 13 : 9) : brick ? 2 : 16
+  const width = blank ? 3 : street ? 4.8 : 4.5
+  cladding(
+    solid,
+    at,
+    0,
+    len,
+    0,
+    h,
+    0,
+    paint,
+    slot,
+    Math.max(1, Math.round(len / width)),
+    floors,
+    ((variant >>> 8) + edge) % 47
+  )
+}
+
+function neighbourhoodFront(solid, at, panel, len, h, style, street, ox, oz, leaves) {
+  const { paint, brick, modern, arch, tiled, metal, tile, family, variant } = style
+  const courses = brick ? 13 : 9
+  const upper = h >= 5.4
+  const height = upper ? Math.min(3.35, h / 2) : h
+  const lintel = Math.min(height - 0.25, 2.51)
+  const left = (variant & 2) === 0
+  const gated = family !== 'row'
+  const opening = gated ? Math.min(len * 0.53, modern ? 5.05 : variant % 3 ? 3.42 : 4.5) : 1.24
+  const l = left ? 0.3 : len - opening - 0.3,
+    r = l + opening
+  const a = left ? r + 0.26 : 0.23,
+    b = left ? len - 0.23 : l - 0.26
+  const olivos = style.place === 'Los Olivos' && len >= 8 && variant % 4 !== 2
+  const chilemex = style.place === 'Chilemex' && len >= 8 && variant % 5 !== 1
+  const alianza = style.place === 'Villa Alianza'
+  const privateWall = olivos || chilemex || (modern && !style.terrace && (variant >>> 7) % 3 !== 1)
+  const row = family === 'row'
+  const base = brick
+    ? 0x965c43
+    : modern
+      ? 0xc6bcaf
+      : family === 'mixed' && variant % 3 === 0
+        ? 0xac674d
+        : 0xaaa08d
+  const accent = tiled ? tile : modern ? 0xf4f0e8 : paint
+  const glass = family === 'arc' || row ? 0xe9e4d8 : metal
+  cladding(solid, at, 0, len, 0, height, 0, paint, courses, len / 3)
+  const gateSlot = alianza && variant % 3 ? 20 : row || modern ? 18 : variant % 3 === 0 ? 4 : 20
+  cladding(solid, at, l, r, 0.02, lintel, 0.052, row ? 0xe8e2d6 : metal, gateSlot, gated ? 2 : 1)
+  const entry = !row && b - a > 4.65
+  const door = left ? a : b - 1.07
+  const u = entry && left ? a + 1.3 : a,
+    v = entry && !left ? b - 1.3 : b
+  if (entry) cladding(solid, at, door, door + 1.07, 0.03, lintel - 0.12, 0.05, metal, 18)
+  const lights = Math.max(1, Math.round((v - u) / 3.25))
+  if (chilemex && v - u > 2.25) {
+    // Recessed glazing beside a solid stair core and a tall, white portal.
+    const near = left ? u : v - (v - u) * 0.45
+    cladding(solid, at, near, near + (v - u) * 0.45, 0.38, height, 0.032, 0x426377, 3, 3, 2)
+    if (entry) cladding(solid, at, door, door + 1.07, 0.06, lintel, 0.075, 0x834e34, 4)
+  } else if (!privateWall) {
+    cladding(solid, at, u, v, 0.87, lintel - 0.13, 0.04, glass, 15, lights)
+  } else if (!olivos && (variant & 4) !== 0) {
+    cladding(solid, at, u, v, 1.83, 2.27, 0.035, paint, 19, Math.ceil((v - u) * 2.8), 2)
+  }
+  if (style.terrace && len > 5.6) {
+    campoTerrace(solid, at, panel, len, height, h, style, street)
+  } else if (upper && chilemex && v - u > 2.25) {
+    const near = left ? u : v - (v - u) * 0.45
+    cladding(solid, at, 0, len, height, h, 0, paint, 9, len / 3)
+    cladding(solid, at, near, near + (v - u) * 0.45, height, h - 0.56, 0.032, 0x547789, 3, 3, 2)
+    panel(l - 0.23, r + 0.23, height, h, 0.21, paint)
+    panel(l, r, height + 0.62, h - 0.63, 0.24, 0x253843)
+    panel(l, r, height + 0.62, height + 0.75, 0.36, 0xc9c4b8)
+  } else if (upper && olivos) {
+    cladding(solid, at, 0, len, height, h, 0, paint, 9, len / 3)
+    cladding(solid, at, l, r, height, h, 0.05, paint, 16, 2)
+    if (b - a > 4.4)
+      cladding(
+        solid,
+        at,
+        a,
+        b,
+        height + 0.2,
+        h - 0.2,
+        0.05,
+        paint,
+        16,
+        Math.max(1, Math.floor((b - a) / 4))
+      )
+  } else if (upper) {
+    cladding(
+      solid,
+      at,
+      0,
+      len,
+      height,
+      h,
+      0,
+      paint,
+      arch ? 17 : brick ? 2 : 16,
+      Math.max(1, Math.round(len / (arch ? 6.75 : modern ? 4.35 : 3.75))),
+      Math.max(1, Math.round((h - height) / 3.2)),
+      variant % 47
+    )
+  }
+  if (!street) return
+  const line = (u, v, y0, y1, d0, d1, colour) =>
+    solid.quad(at(u, y0, d0), at(v, y0, d0), at(v, y1, d1), at(u, y1, d1), colour)
+  // Garage, pedestrian gate, curb apron and column shadows have separate
+  // depths. Stop the apron short of the nearest carriageway.
+  const [cx, , cz] = at((l + r) * 0.5, 0)
+  const road = roadAt(cx + ox, cz + oz)
+  const pad = Math.min(8.8, road.d - road.w * 0.5 - 0.29)
+  if (pad > 0.5) {
+    const sand = family === 'arc' || brick ? 0xb68069 : 0xbcb4a7
+    line(l - 0.21, r + 0.21, 0.086, 0.078, 0, pad, sand)
+    if (pad > 1.6) line(a, b, 0.058, 0.058, 0, 0.84, 0xb7b0a3)
+  }
+  panel(u - 0.14, v + 0.14, 0, brick ? 0.22 : privateWall ? 0.31 : 0.62, 0.028, base)
+  if (olivos) {
+    line(a, b, height + 0.07, height - 0.08, 0, 0.31, tile)
+    panel(a, b, height - 0.16, height - 0.08, 0.31, tile)
+    for (const t of [a + 0.36, b - 0.36]) {
+      panel(t - 0.088, t + 0.088, height - 0.69, height - 0.38, 0.13, 0x363c3e)
+      panel(t - 0.045, t + 0.045, height - 0.6, height - 0.47, 0.14, 0xffe3b3)
+    }
+  }
+  if (alianza && v - u > 4.6) {
+    const width = Math.min(2.65, (v - u) * 0.3),
+      start = left ? v - width : u
+    cladding(solid, at, start, start + width, 0, height, 0.17, 0xa8775d, 13, width / 3)
+    panel(start, start + width, height - 0.16, height + 0.04, 0.25, 0xe8dac6)
+  }
+  if (entry) {
+    panel(door + 0.8, door + 0.87, 0.89, 1.17, 0.097, 0xc4b69d)
+    panel(door - 0.13, door + 1.18, lintel - 0.13, lintel - 0.04, 0.17, 0x655e53)
+  }
+  if (!privateWall) panel(u - 0.05, v + 0.05, 0.8, 0.9, 0.14, 0xe6d9c7)
+  for (const t of [l, r])
+    panel(t - 0.122, t + 0.122, 0, lintel + 0.18, 0.13, modern ? 0xe6e2d9 : paint)
+  panel(l - 0.1, r + 0.1, lintel, lintel + 0.12, 0.14, 0x70685d)
+  if (!privateWall && lights > 1)
+    for (let k = 1; k < lights; k++) {
+      const t = u + ((v - u) * k) / lights
+      panel(t - 0.088, t + 0.088, 0.62, lintel, 0.108, paint)
+    }
+  const gallery = upper && family === 'mixed' && variant % 3 !== 0
+  const d = gallery ? 0.87 : modern ? 0.41 : tiled ? 0.76 : 0.49
+  const y = gallery ? height : lintel + 0.14
+  const from = modern ? l - 0.24 : 0,
+    to = modern ? r + 0.24 : len
+  if (tiled && !gallery) {
+    uvQuad(
+      solid,
+      at(from, y + 0.31),
+      at(to, y + 0.31),
+      at(to, y, d),
+      at(from, y, d),
+      tile,
+      -1280.01,
+      0,
+      -(to - from) * 4.3,
+      3
+    )
+  } else line(from, to, y, y, 0, d, accent)
+  panel(from, to, y - 0.12, y, d, accent)
+  line(from, to, y - 0.12, y - 0.12, 0, d, 0x8d7f6a)
+  if (modern || upper) {
+    const rim = tiled ? tile : 0xf7f5ed
+    panel(0, len, h - 0.16, h + 0.09, 0.29, rim)
+    line(0, len, h - 0.16, h - 0.16, 0, 0.29, 0x8c837a)
+    line(0, len, h + 0.09, h + 0.09, 0, 0.29, rim)
+  }
+  if (upper && modern && !style.terrace && !chilemex && (olivos || variant % 3 === 1)) {
+    const shade = (h - height) * 0.81 + height
+    for (let j = 0; j < 2; j++) {
+      const span = olivos ? opening : len
+      const x = (olivos ? l : 0) + span * (j * 0.5 + (olivos ? 0.083 : 0.04)),
+        w = span * (olivos ? 0.337 : 0.42)
+      line(x, x + w, shade, shade - 0.36, 0, 0.78, 0x426354)
+      panel(x, x + w, shade - 0.5, shade - 0.36, 0.78, 0x314c42)
+    }
+  }
+  if (pad > 2 && v - u > 1.4) {
+    // Check both ends of the planted strip at intersecting streets.
+    let depth = Math.min(pad - 0.38, 3.2)
+    for (const t of [u, v]) {
+      const [x, , z] = at(t, 0)
+      const nearest = roadAt(x + ox, z + oz)
+      depth = Math.min(depth, nearest.d - nearest.w * 0.5 - 0.46)
+    }
+    if (depth > 1.1) {
+      const fence = brick || arch || chilemex || alianza || (!privateWall && variant % 4 === 0)
+      if (fence) {
+        const y = brick ? 0.86 : 0.45
+        const railTop = y + (chilemex ? 1.29 : alianza ? 0.93 : 0.48)
+        const iron = chilemex ? 0xeeeae2 : alianza ? 0x394e59 : metal
+        cladding(solid, at, u, v, 0, y, depth, brick ? 0x995c40 : paint, courses, (v - u) / 2)
+        line(u, v, y, y, depth - 0.18, depth, 0xd9cab1)
+        panel(u, v, railTop, railTop + 0.06, depth, iron)
+        for (const t of [u, v]) {
+          solid.quad(at(t, 0), at(t, 0, depth), at(t, y, depth), at(t, y), base)
+          panel(t - 0.075, t + 0.075, 0, railTop + 0.13, depth + 0.02, paint)
+        }
+        const rails = Math.min(20, Math.ceil((v - u) / 0.23))
+        for (let j = 1; j < rails; j++) {
+          const x = u + ((v - u) * j) / rails
+          panel(x - 0.026, x + 0.026, y, railTop + 0.01, depth, iron)
+        }
+      }
+      const n = Math.min(5, Math.ceil((v - u) / 1.52))
+      for (let j = 0; j < n; j++) {
+        const [x, , z] = at(u + ((v - u) * (j + 0.5)) / n, 0, Math.min(depth * 0.61, 1.43))
+        weedClump(leaves, x, z, 0.66 + ((variant + j * 3) % 7) * 0.095, 1.12)
+      }
+      if (leaves && depth > 2.1 && v - u > 3.6 && (modern || variant % 5 === 1)) {
+        const [x, , z] = at(left ? v - 1.05 : u + 1.05, 0, depth - 0.14)
+        plant(
+          leaves,
+          x,
+          z,
+          4.83 + (variant % 9) * 0.23,
+          chilemex || variant % 3 !== 0,
+          variant * 0.01
+        )
+      }
+    }
+  }
+  if (gallery) {
+    panel(0, len, y + 0.79, y + 0.88, d, metal)
+    panel(0, len, y, y + 0.24, d, paint)
+    for (let t = 0.12; t < len; t += 1.54) panel(t, t + 0.064, y + 0.2, y + 0.84, d, metal)
+  }
+}
+
+// Public OSM ways 1461881029 and 1467685076. Preserve each surveyed wing
+// and its roof. The narrower services core interrupts the long window runs.
+function residentialTower(id, solid, at, len, low, top, levels, street) {
+  const plaza = id === 25759
+  const cream = plaza ? 0xe5dac1 : 0xf1e6d1
+  const salmon = plaza ? 0xd98d76 : 0xc6a48e
+  const pier = plaza ? 0xc4bca7 : 0xe1d1bb
+  const face = (a, b, base, cap, d, tint) =>
+    solid.quad(at(a, base, d), at(b, base, d), at(b, cap, d), at(a, cap, d), tint)
+  if (top - low < 2.25 || len < 2.3 || !levels) {
+    face(0, len, low, top, 0, len < 2.3 ? pier : cream)
+    return
+  }
+  const lobby = low < 0.1
+  const floorHeight = (top - low) / levels
+  const start = lobby ? low + floorHeight : low
+  const n = levels - (lobby ? 1 : 0)
+  if (lobby) {
+    cladding(solid, at, 0, len, low, start, 0, 0x355368, 3, Math.ceil(len / 1.65))
+    face(0, len, start - 0.36, start, 0.24, cream)
+  }
+  if (n < 1) return
+  const bays = Math.max(1, Math.round(len / (plaza ? 4.45 : 3.4)))
+  const width = len / bays
+  face(0, len, start, top, 0, plaza ? salmon : cream)
+  for (let i = 0; i < bays; i++) {
+    const x = width * i,
+      service = plaza ? bays > 2 && i === Math.floor(bays / 2) : i % 5 === 0 && bays > 2
+    const a = x + width * (service ? 0.18 : 0.055),
+      b = x + width * (service ? 0.82 : 0.945)
+    if (service) face(x, x + width, start, top, 0.07, pier)
+    cladding(
+      solid,
+      at,
+      a,
+      b,
+      start,
+      top,
+      0.105,
+      service ? cream : plaza ? salmon : cream,
+      14,
+      service ? 1 : 2,
+      n,
+      (i * 5) % 67
+    )
+    if (!street) continue
+    for (let k = 0; k < n; k++) {
+      const y = start + (k + 0.28) * floorHeight
+      const d = plaza ? 0.46 : 0.26
+      face(a, b, y - 0.13, y + 0.05, d, cream)
+      solid.quad(at(a, y, 0.09), at(b, y, 0.09), at(b, y, d), at(a, y, d), 0x938c7d)
+    }
+    if (plaza) face(x, x + 0.14, start, top, 0.165, cream)
+  }
+  face(0, len, top - 0.23, top, 0.13, cream)
+}
+
+// Barred four-storey walk-ups and the taller slab blocks have different
+// rhythms even where the source inventory only records an apartment use.
+function walkUpFace(solid, at, panel, len, h, levels, style, compound, street) {
+  const brick = compound === 'rio' || style.brick
+  const slab = compound === 'ventuari' || levels >= 6
+  const walls = brick ? 0xad6e51 : slab ? 0xe0dac6 : style.paint
+  if (len < 2.35) {
+    panel(0, len, 0, h, 0, walls)
+    return
+  }
+  const count = Math.max(1, Math.round(len / (slab ? 4.8 : 3.8)))
+  const width = len / count
+  const main = len >= 11
+  const cream = 0xe9e1d1
+  const stripe = compound === 'ventuari' ? 0xbf846e : slab ? 0xb8bca8 : 0xd5c4a7
+  cladding(solid, at, 0, len, 0, h, 0, walls, brick ? 13 : 9, len / 3, levels)
+  if (!main) {
+    cladding(solid, at, len * 0.4, len * 0.6, 0, h, 0.024, cream, 16, 1, levels)
+    return
+  }
+  const floor = h / levels
+  const core = Math.floor(count / 2)
+  for (let j = 0; j < count; j++) {
+    const l = j * width,
+      r = l + width
+    if (j === core) {
+      cladding(solid, at, l, r, 0, h, 0.09, slab ? stripe : cream, 16, 1, levels)
+      if (street) {
+        const mid = (l + r) / 2,
+          cap = Math.min(2.44, floor * 0.85)
+        cladding(solid, at, mid - 1, mid + 1, 0, cap, 0.14, 0x354743, 3, 2)
+        panel(l, r, cap, cap + 0.2, 0.83, cream)
+        solid.quad(at(l, cap), at(r, cap), at(r, cap, 0.83), at(l, cap, 0.83), 0x9b9283)
+      }
+    } else {
+      const band = slab ? stripe : walls
+      cladding(
+        solid,
+        at,
+        l + 0.13,
+        r - 0.13,
+        0,
+        h,
+        0.038,
+        band,
+        slab ? 14 : brick ? 2 : 16,
+        slab ? 2 : 1,
+        levels,
+        (j * 7) % 57
+      )
+      if (street && j % 2 === 0) {
+        panel(l, l + 0.18, 0, h, 0.18, cream)
+        for (let k = 1; k < levels; k++) {
+          const y = k * floor
+          panel(l, r, y - 0.1, y + 0.15, 0.46, cream)
+          solid.quad(at(l, y), at(r, y), at(r, y, 0.46), at(l, y, 0.46), 0x8a8070)
+          if (!slab) panel(l, r, y + 0.67, y + 0.76, 0.46, 0x363d3a)
+        }
+      }
+    }
+  }
+  panel(0, len, h - 0.28, h + 0.09, 0.145, cream)
+}
+
+// The two street wings at Neverí and Suata meet at a glazed, framed
+// corner. Keep the service side quieter and retain the existing roof.
+function suataFront(surfaces, at, panel, side, len, h, i, street) {
+  const { solid, signs } = surfaces
+  const corner = i === 5 || i === 0
+  const office = i === 5 || i === 2
+  const cap = office ? h + 2.05 : h
+  const cream = 0xd8dbd6,
+    coal = 0x34444c
+  const panes = Math.ceil(len / 1.52)
+  cladding(solid, at, 0, len, 0, cap, 0, corner ? 0x508592 : 0x3e6370, 3, panes, office ? 3 : 2)
+  panel(0, len, 0, 0.41, 0.045, coal)
+  panel(0, len, cap - 1.36, cap, 0.12, office ? 0x8a9091 : cream)
+  if (!office) {
+    for (let j = 0; j < len - 1; j += 6.55) {
+      panel(j, Math.min(len, j + 3.27), cap - 1.36, cap - 0.68, 0.15, coal)
+      panel(j + 1, Math.min(len, j + 5.25), cap - 0.67, cap, 0.15, 0x7a858e)
+    }
+  }
+  const strip = (a, b, y, d, tint) => solid.quad(at(a, y), at(b, y), at(b, y, d), at(a, y, d), tint)
+  if (office) {
+    panel(0, len, h - 0.04, cap, -3.2, coal)
+    for (const t of [0, len])
+      solid.quad(
+        at(t, h - 0.04, 0.35),
+        at(t, h - 0.04, -3.2),
+        at(t, cap, -3.2),
+        at(t, cap, 0.35),
+        0x777f85
+      )
+    strip(0, len, cap, -3.2, 0xa2a4a2)
+    strip(0, len, cap, 0.39, 0x969b9d)
+  }
+  if (!street) return
+  for (let x = 0; x < len - 0.1; x += len / panes) panel(x, x + 0.074, 0, cap - 1.36, 0.093, 0xb2c6c7)
+  panel(0, len, 3.45, 3.61, 0.22, coal)
+  strip(0, len, 3.61, 0.27, 0x858988)
+  if (office) {
+    for (const x of [0, len - 1.06]) panel(x, x + 1.06, 0, cap, 0.39, 0x8c9091)
+    panel(0, len, cap - 1.36, cap, 0.39, 0x969b9d)
+    strip(0, len, cap - 1.36, 0.39, coal)
+  }
+  if (i !== 0) return
+  const id = retailByBlock.get(city.blocks[24472])?.[0]
+  const mid = len * 0.47
+  strip(0, len, 0.047, 2.56, 0xc8bba6)
+  for (const [u, v] of [
+    [0, mid - 4.1],
+    [mid + 4.1, len],
+  ]) {
+    panel(u, v, 0, 0.22, 2.23, 0x777872)
+    panel(u, v, 1, 1.075, 2.23, coal)
+    for (let t = u; t < v; t += 0.38) panel(t, t + 0.048, 0.22, 1.04, 2.23, coal)
+  }
+  for (const t of [5.36, 14.6, len - 9]) {
+    const [x, , z] = at(t, 0, 1.77)
+    weedClump(surfaces.leaves, x, z, 0.96, 1.4)
+    if (surfaces.leaves) plant(surfaces.leaves, x, z, 5.5 + 0.57 * cos(t), true, t)
+  }
+  if (id !== undefined) {
+    const a = mid - 3.25 * side,
+      b = mid + 3.25 * side
+    signFace(signs, id, at(a, 4.1, 0.26), at(b, 4.1, 0.26), at(b, 5.45, 0.26), at(a, 5.45, 0.26))
+  }
+  strip(mid - 4, mid + 4, 3.26, 1.5, coal)
+  panel(mid - 4, mid + 4, 3.25, 3.49, 1.5, coal)
+  for (const a of [mid - 3.8, mid + 3.8]) panel(a, a + 0.13, 0, 3.3, 1.38, coal)
+}
+
+// Brick gatehouse and separate sliding rails on the Paseo Caroní approach.
+function samanesEntry({ solid, signs, leaves }, at, panel, side, len, sign) {
+  const buff = 0xeee2ce,
+    brick = 0xa35942
+  const a = 0.24,
+    b = 4.61,
+    d = 4.19
+  const lintel = (x1, x2, y, r, col) =>
+    solid.quad(at(x1, y), at(x2, y), at(x2, y, r), at(x1, y, r), col)
+  lintel(0, len, 0.064, d + 2.1, 0x938578)
+  cladding(solid, at, a, b, 0, 2.81, d, brick, 13, 1.5)
+  for (const x of [a, b]) {
+    solid.quad(at(x, 0), at(x, 0, d), at(x, 2.8, d), at(x, 2.8), 0x8a513f)
+    panel(x - 0.1, x + 0.1, 0, 2.84, d + 0.05, buff)
+  }
+  lintel(0, b + 0.43, 2.93, d + 0.33, buff)
+  panel(0, b + 0.43, 2.74, 2.94, d + 0.33, buff)
+  const l = (a + b) / 2 - 1.71 * side,
+    r = (a + b) / 2 + 1.71 * side
+  if (sign != null)
+    signFace(
+      signs,
+      sign,
+      at(l, 1.07, d + 0.1),
+      at(r, 1.07, d + 0.1),
+      at(r, 2.43, d + 0.1),
+      at(l, 2.43, d + 0.1)
+    )
+  panel(b, len, 0.15, 0.39, d, buff)
+  panel(b, len, 2.06, 2.16, d, buff)
+  for (let x = b; x < len; x += 0.19) panel(x, x + 0.043, 0.39, 2.06, d, buff)
+  for (const t of [a + 0.6, a + 1.61, a + 2.7, a + 3.65]) {
+    const [x, , z] = at(t, 0.1, d + 0.59)
+    weedClump(leaves, x, z, 1.04, 1.08)
+  }
+}
+
+// Brick row homes in Campo B have a projecting concrete frame, an
+// asymmetric pair of lights and a recessed terrace above the carport.
+function campoTerrace(solid, at, panel, len, base, h, style, street) {
+  const frame = 0xc2bfbc,
+    count = Math.max(1, Math.round(len / 6.7))
+  const width = len / count
+  cladding(solid, at, 0, len, base, h, 0, style.paint, style.brick ? 13 : 9, len / 3)
+  for (let j = 0; j < count; j++) {
+    const a = j * width + 0.32,
+      b = (j + 1) * width - 0.32
+    const x = a + (b - a) * 0.51
+    const d = street ? 0.58 : 0.08
+    cladding(solid, at, a + 0.35, x - 0.19, base + (h - base) * 0.61, h - 0.53, 0.046, 0x345365, 3, 2)
+    cladding(solid, at, x, b - 0.36, base + 0.52, h - 0.41, 0.046, 0x315365, 3, 2, 1, j * 2)
+    panel(a, b, base, base + 0.28, d, frame)
+    panel(a, b, h - 0.35, h, d, frame)
+    panel(b - 0.29, b, base, h, d, frame)
+    if (!street) continue
+    for (const y of [base, h - 0.35, h])
+      solid.quad(at(a, y), at(b, y), at(b, y, d), at(a, y, d), y === h ? frame : 0x89837c)
+    for (const t of [b - 0.29, b])
+      solid.quad(at(t, base), at(t, base, d), at(t, h, d), at(t, h), 0xa9a4a0)
+    for (const y of [0.54, 0.72, 0.88]) panel(x, b - 0.28, base + y, base + y + 0.053, 0.18, frame)
+    panel(a, b, h + 0.67, h + 0.72, d, frame)
+    for (let i = 0; i <= 4; i++) {
+      const t = a + ((b - a) * i) / 4
+      panel(t - 0.024, t + 0.024, h, h + 0.68, d, frame)
+    }
+  }
+}
 
 </script>
     <script>
@@ -31551,7 +32205,7 @@ function createWorld() {
         c.moveTo(p[0] + h * 0.54, p[1] - h * 0.41)
         for (let b = 2; b < p.length; b += 2) c.lineTo(p[b] + h * 0.54, p[b + 1] - h * 0.41)
         if (!ownsBlock(block, x0, z0, tile)) continue
-        buildBlock(block, x0, z0, { walls: w, solid: d, shops, signs }, true)
+        buildBlock(block, x0, z0, { walls: w, solid: d, shops, signs, leaves }, true)
         const site = facadeSites.get(block)
         if (skylineTowers.has(site)) drawTowerFront(site, x0, z0, d, leaves, signs)
       }
