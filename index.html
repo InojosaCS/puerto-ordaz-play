@@ -6,7 +6,7 @@
     <title>Wayana · Puerto Ordaz</title>
     <meta
       name="description"
-      content="Salva el turno de noche del Hospital Uyapar. Recorre la ciudad a pie o en carro. Español e inglés."
+      content="Construye barrios en Puerto Ordaz, crea empleos y atrae a 1.000 vecinos. Recorre la ciudad a pie o en carro. Español e inglés."
     />
     <style>@font-face {
   font-family: Nunito;
@@ -2990,6 +2990,450 @@ body:has(#pique:not([hidden])) #world {
   font-weight: bold;
   pointer-events: none;
 }
+#roadBump {
+  position: fixed;
+  bottom: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 130;
+  background: var(--yellow);
+  color: var(--navy);
+  border: var(--line);
+  padding: 6px 15px;
+  border-radius: 12px;
+  pointer-events: none;
+}
+#cityActions #mayorOpen small {
+  display: block;
+}
+#cityActions #mayorOpen {
+  border-radius: 16px;
+  padding: 7px 14px;
+  border: var(--line);
+  background: var(--yellow);
+  box-shadow: 0 4px var(--navy);
+  pointer-events: auto;
+  color: var(--navy);
+  font-weight: 1000;
+}
+#atlas #cityActions #nightShift {
+  background: var(--paper);
+}
+.buildingCity :is(#atlas, #views, #perf, #termClock, #toast) {
+  display: none !important;
+}
+#mayor {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  user-select: none;
+  pointer-events: auto;
+  color: var(--navy);
+  background: linear-gradient(#10233866, transparent 26%, transparent 68%, #10233888);
+}
+#mLines,
+#mLots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#mayor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 13px;
+  background: #fffdf4;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 950;
+  border: none;
+  border-radius: 11px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#mayor button:hover {
+  filter: brightness(1.08);
+  box-shadow: inset 0 0 0 2px var(--yellow);
+}
+#mayor button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#mayor .lot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 41px;
+  height: 41px;
+  padding: 0;
+  font-size: 28px;
+  background: var(--lot);
+  border-radius: 13px;
+  border: 2px solid #fff;
+  box-shadow:
+    0 2px 0 2px #14293e,
+    0 7px 13px #14293e70;
+}
+#mayor .built {
+  height: 26px;
+  width: 28px;
+  border-radius: 8px;
+  transform: translate(-50%, 12px);
+  font-size: 14px;
+}
+#mayor .built svg {
+  width: 17px;
+}
+#mayor .lot.selected,
+#mayor .lot.served {
+  box-shadow:
+    0 0 0 5px var(--yellow),
+    0 4px 15px var(--navy);
+  z-index: 2;
+}
+#mTop,
+#mBottom,
+#mNews {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 630px);
+  text-align: center;
+}
+#mTop {
+  top: 14px;
+}
+#mBottom {
+  bottom: 25px;
+  background: #10283bf7;
+  border: 2px solid #ffffff66;
+  border-radius: 20px;
+  padding: 9px;
+  box-shadow: 0 6px 25px #03192a80;
+}
+#mStatus,
+#mHint,
+#mTabs,
+#mOther,
+#mTools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+#mStatus {
+  background: #112a40f7;
+  color: white;
+  border: 2px solid #ffffff66;
+  border-radius: 18px;
+  justify-content: space-between;
+  padding: 10px 16px;
+  text-align: left;
+  box-shadow: 0 3px 14px #07192a50;
+}
+#mStatus small,
+#mModal small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 11px;
+  color: #ffd35c;
+  font-weight: 1000;
+}
+#mStatus b {
+  font-size: 24px;
+  line-height: 1.2;
+}
+#mStatus progress {
+  height: 12px;
+  width: 105px;
+  margin-left: 8px;
+  accent-color: #56dba0;
+}
+#mIncome {
+  color: #7ce6b1;
+  font-size: 14px;
+}
+#mTabs {
+  margin-top: 7px;
+}
+#mayor #mTabs button {
+  box-shadow: 0 3px 0 var(--navy);
+}
+#mayor #mTabs .on,
+#mayor .confirm {
+  background: var(--yellow);
+}
+#mHint {
+  min-height: 43px;
+  color: #fff;
+  font-size: 16px;
+  padding: 0 0 6px;
+}
+#mHint small {
+  display: block;
+  font-size: 13px;
+  color: #e1e9ee;
+}
+#mayor #mTools button {
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 0;
+  font-size: 13px;
+  border: 2px solid transparent;
+}
+#mayor #mTools button[aria-pressed='true'] {
+  background: var(--lot);
+  border-color: white;
+  box-shadow: 0 0 0 2px var(--lot);
+}
+#mTools small {
+  font-size: 12px;
+  font-weight: 900;
+}
+#mInfo {
+  font-size: 13px;
+  color: white;
+  padding: 7px 0 5px;
+}
+#mayor #mOther button {
+  padding: 6px 11px;
+  color: white;
+  background: #2e475b;
+  font-size: 13px;
+}
+#mNews {
+  width: max-content;
+  max-width: 90%;
+  background: #18354c;
+  color: #fff;
+  border-radius: 13px;
+  top: 25%;
+  padding: 7px 12px;
+  pointer-events: none;
+}
+#mModal:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #10233591;
+}
+#mModal article {
+  width: min(91%, 445px);
+  background: var(--paper);
+  padding: 24px;
+  border-radius: 22px;
+}
+#mModal small {
+  color: #126148;
+}
+#mModal h2 {
+  margin: 6px 0;
+  font-size: 28px;
+}
+#mModal footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#mayor #mModal button:not(.confirm) {
+  background: #d9e5e5;
+}
+@media (max-width: 650px) {
+  #mTop {
+    top: 7px;
+  }
+  #mBottom {
+    bottom: 21px;
+    padding: 7px;
+  }
+  #mStatus {
+    padding: 7px 9px;
+  }
+  #mStatus small {
+    letter-spacing: 0.2px;
+    font-size: 10px;
+  }
+  #mStatus b {
+    font-size: 18px;
+  }
+  #mStatus progress {
+    width: 52px;
+    height: 9px;
+  }
+  #mIncome {
+    font-size: 11px;
+  }
+  #mayor #mTabs button,
+  #mayor #mOther button {
+    font-size: 11.5px;
+    padding: 7px;
+  }
+  #mayor #mTools button {
+    font-size: 10px;
+  }
+  #mTools,
+  #mOther,
+  #mTabs {
+    gap: 4px;
+  }
+  #mHint {
+    font-size: 13px;
+  }
+  #mHint small,
+  #mInfo {
+    font-size: 11px;
+  }
+  #mayor .lot.free {
+    height: 32px;
+    width: 32px;
+    font-size: 23px;
+    border-radius: 10px;
+  }
+  #atlas #cityActions {
+    flex-wrap: wrap;
+  }
+  #atlas #cityActions button {
+    min-height: 44px;
+    flex: auto;
+    max-width: 32%;
+    font-size: 12px;
+    padding: 5px;
+  }
+}
+@media (max-height: 550px) and (min-width: 550px) {
+  #mTop,
+  #mBottom {
+    left: 9px;
+    transform: none;
+    width: 310px;
+  }
+  #mTop {
+    top: 5px;
+  }
+  #mBottom {
+    bottom: 8px;
+  }
+  #mayor #mTabs button,
+  #mayor #mOther button,
+  #mayor #mTools button {
+    font-size: 10px;
+    padding: 5px 3px;
+  }
+  #mInfo,
+  #mHint small,
+  #mIncome {
+    font-size: 10px;
+  }
+  #mHint {
+    font-size: 12px;
+  }
+  #mStatus {
+    padding: 5px;
+  }
+  #mStatus b {
+    font-size: 17px;
+  }
+  #mStatus progress {
+    width: 45px;
+  }
+}
+#mTop {
+  display: block;
+}
+#mayor {
+  touch-action: none;
+}
+#mayor #mZoom {
+  position: absolute;
+  top: 42%;
+  right: 10px;
+  display: grid;
+  gap: 5px;
+}
+#mayor #mZoom button {
+  font-size: 21px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: var(--navy);
+  color: white;
+}
+#mStatus {
+  gap: 4px;
+}
+#mayor #mOther button {
+  padding: 6px 8px;
+}
+#mHint {
+  min-height: 50px;
+}
+#mNews {
+  top: 19%;
+}
+@media (max-width: 680px) {
+  #mayor #mOther button {
+    padding: 7px 5px;
+    font-size: 10px;
+  }
+  #mayor #mZoom {
+    right: 7px;
+    top: auto;
+    bottom: 235px;
+  }
+  #mayor #mZoom button {
+    font-size: 18px;
+    width: 28px;
+    height: 28px;
+  }
+  #mTools {
+    gap: 4px;
+  }
+  #mTools button {
+    min-width: 0;
+  }
+  #mTabs button {
+    white-space: nowrap;
+  }
+}
+@media (max-height: 550px) and (min-width: 550px) {
+  #mayor #mTop,
+  #mayor #mBottom {
+    width: min(310px, 54vw);
+  }
+  #mayor #mZoom {
+    top: 42%;
+    bottom: auto;
+  }
+  #mayor #mOther button {
+    font-size: 10px;
+    padding: 5px 3px;
+  }
+  #mayor #mTools button {
+    min-width: 0;
+  }
+  #mayor #mBottom {
+    padding: 6px;
+  }
+  #mayor #mHint {
+    min-height: 38px;
+    padding: 1px;
+  }
+  #mayor #mStatus {
+    padding: 5px;
+  }
+  #mTop {
+    display: block;
+  }
+  #mayor #mNews {
+    top: 4%;
+    left: 72%;
+    max-width: 40%;
+  }
+}
 </style>
   </head>
   <body>
@@ -3080,6 +3524,7 @@ body:has(#pique:not([hidden])) #world {
       <button id="racePin" hidden>🏁 Pique</button>
       <div id="moveHint">
         <div id="cityActions">
+          <button id="mayorOpen" onclick="mayor.start()">Alcaldía</button>
           <button id="nextVote" onclick="story()"></button>
           <button id="nightShift" onclick="nightShift.start()"></button>
         </div>
@@ -4031,6 +4476,7 @@ function tally(state) {
   }
   // Completing the night shift improves health once per term.
   if (state.uyapar === true) state.s[0] = clamp(state.s[0] + 10)
+  if (state.feria === true) state.s[2] = clamp(state.s[2] + 10)
   const campaign = campaignPlans[state.campaign]
   state.money -= campaign?.cost || 0
   state.pol = {
@@ -12544,8 +12990,11 @@ function updateIssues() {
   const html = `${portrait(ready ? 1 : 0)}<span><small>${summary}</small>${tr(heading)}</span><b>${tr(action)}</b>`
   if ($('nightShift')) {
     const es = lang === 'es'
+    if ($('mayorOpen'))
+      $('mayorOpen').innerHTML =
+        '<small>' + (es ? 'CONSTRUIR' : 'BUILD') + '</small>' + (es ? 'Alcaldía' : 'Mayor')
     $('nightShift').innerHTML =
-      '<small>ALTA VISTA · 5–8 MIN</small>' +
+      '<small>ALTA VISTA · GPS</small>' +
       (g.uyapar ? '✓ ' : '') +
       '<span class="missionPrefix">' +
       (es ? 'Misión' : 'Mission') +
@@ -12556,7 +13005,7 @@ function updateIssues() {
       '<span><small>WAYANA · ' +
       (es ? 'ALCALDÍA' : 'CITY HALL') +
       '</small>' +
-      (g.done ? tr('Your results') : es ? 'Administrar ciudad' : 'Manage city') +
+      (g.done ? tr('Your results') : es ? 'Elecciones' : 'Election') +
       '</span>'
   } else $('nextVote').innerHTML = html
   $('issueDesk').innerHTML = html
@@ -30485,6 +30934,7 @@ function createAerial({ T, renderer, batch, solid, surfaces, texture, models }) 
   terrain.addEventListener('load', refreshMap, { once: true })
   return {
     render,
+    scene,
     release() {
       for (const tile of cache.values()) tile.dispose()
       cache.clear()
@@ -32216,6 +32666,11 @@ function buildPatrol(garage) {
 // Locations approximate reported stretches. See docs/road-wear.md.
 const streetLife = (() => {
   const holes = [
+    // Game placements on the actual driving line. These are fictional.
+    ['Paseo Las Américas', -99, -265, 0],
+    ['Paseo Las Américas', -508, -116, 0],
+    ['Carrera Churum Merú', -779, 276, 0],
+    ['Avenida Paseo Caroní', -839, 578, 0],
     ['Carrera Querecure', -3087, 2062, 1],
     ['Carrera Querecure', -3268, 1610, -1],
     ['Avenida Principal de Unare', -3818, 3312, 1],
@@ -32236,10 +32691,11 @@ const streetLife = (() => {
       c.save()
       c.translate(h.x, h.z)
       c.rotate(h.x)
+      c.scale(1.48, 1.3)
       for (const [r, color] of [
-        [1.05, '#8b8379'],
-        [0.85, '#302e2e'],
-        [0.62, '#504944'],
+        [1.05, '#b8a58b'],
+        [0.85, '#17181c'],
+        [0.62, '#312e2b'],
       ]) {
         c.beginPath()
         for (let i = 0; i < 13; i++) {
@@ -32315,7 +32771,8 @@ const streetLife = (() => {
         .catch(() => {})
     }
   }
-  let lastHit = -10,
+  let bumpTimer,
+    lastHit = -10,
     lastCall = -10,
     lastHole = -10,
     intensity = 0
@@ -32352,11 +32809,20 @@ const streetLife = (() => {
   function step(time) {
     if (Math.abs(speed) < 0.35 || time - lastSample < 0.021) return
     lastSample = time
-    if (time - lastHole > 1.2 && holes.some((h) => (h.x - car.x) ** 2 + (h.z - car.z) ** 2 < 1.95)) {
+    if (time - lastHole > 1.2 && holes.some((h) => (h.x - car.x) ** 2 + (h.z - car.z) ** 2 < 3.1)) {
       lastHole = time
       lastHit = time
-      intensity = 0.115 * Math.min(1, Math.abs(speed) / 9)
-      speed *= 0.96
+      intensity = 0.23 * Math.min(1, Math.abs(speed) / 9)
+      speed *= 0.91
+      if (typeof document !== 'undefined') {
+        const tag = $('roadBump')
+        if (tag) {
+          tag.hidden = false
+          tag.textContent = lang === 'es' ? '¡Hueco!' : 'Pothole!'
+          clearTimeout(bumpTimer)
+          bumpTimer = setTimeout(() => (tag.hidden = true), 950)
+        }
+      }
     }
     if (hyp(car.x - cx, car.z - cz) > 10) {
       cx = car.x
@@ -32387,6 +32853,7 @@ const streetLife = (() => {
 })()
 
 </script>
+    <div id="roadBump" hidden role="status"></div>
     <div id="streetCall" hidden role="status"></div>
     <script>
 // Cache how much of the sky the static architecture blocks at street level.
@@ -34403,7 +34870,7 @@ document.addEventListener('visibilitychange', () => {
 let ticker
 let raceStartedAt = null
 function checkDeadline() {
-  if (raceStartedAt !== null) return false
+  if (raceStartedAt !== null || globalThis.mayorOpenNow) return false
   if (!settleDeadline(g, Date.now())) return false
   save()
   render()
@@ -35034,7 +35501,7 @@ function missionGPS([name, x, z]) {
 // The map owns the city state. Each mission temporarily takes over street controls.
 globalThis.shortStory = null
 const nightShift = (() => {
-  let started, previous, listeners
+  let started, previous, listeners, errand
   const t = (es, en) => (lang === 'es' ? es : en)
   const spawn = { x: -14.7, z: -295.7, a: -1.94 }
   let stage = 0,
@@ -35108,7 +35575,7 @@ const nightShift = (() => {
     return '<button data-turno="' + id + '">' + label + '</button>'
   }
   function finish() {
-    if (mode !== 'intro')
+    if (!errand && mode !== 'intro')
       checkpoint = ['drive', 'pause', 'choice', 'report'].includes(mode)
         ? {
             mode: mode === 'pause' ? 'drive' : mode,
@@ -35136,6 +35603,11 @@ const nightShift = (() => {
     if (previous.issues) showIssues()
     render()
     resumeTerm()
+    if (errand) {
+      const done = errand
+      errand = null
+      done(mode === 'delivered')
+    }
   }
   function feedback() {
     const title = 'Wayana beta · ' + stops[stage]
@@ -35183,7 +35655,7 @@ const nightShift = (() => {
       '</article>'
   }
   function show() {
-    const job = jobs()[stage]
+    const job = errand ? [t('Busca materiales', 'Pick up supplies')] : jobs()[stage]
     if (mode === 'intro' && checkpoint)
       return panel(
         t('Continuar misión', 'Resume mission'),
@@ -35238,9 +35710,7 @@ const nightShift = (() => {
     root.className = 'trip'
     root.innerHTML =
       '<aside><small>' +
-      (stage + 1) +
-      ' / 3　' +
-      stops[stage] +
+      (errand ? 'Paseo Las Américas' : stage + 1 + ' / 3　' + stops[stage]) +
       '</small><br>' +
       job[0] +
       '<progress max="1"></progress><div id="meters"></div><div id="direction"></div></aside><div class="tools">' +
@@ -35279,7 +35749,9 @@ const nightShift = (() => {
         t('recoger al personal', 'pick up the crew'),
         t('entregar la planta', 'deliver the generator'),
       ][stage]
-      collect.textContent = t('Presiona T para ', 'Press T to ') + label
+      collect.textContent = errand
+        ? t('Presiona T para recoger materiales', 'Press T to pick up supplies')
+        : t('Presiona T para ', 'Press T to ') + label
       $('tip').hidden = true
     } else $('tip').hidden = false
     const { length, turn, points, ahead } = gps.route(car)
@@ -35310,7 +35782,7 @@ const nightShift = (() => {
           : t('↑ Acelera · ↓ Reversa · ← → Gira', '↑ Gas · ↓ Reverse · ← → Steer')
   }
   function setupGPS() {
-    gps = missionGPS(sites[[2, 8, 4][stage]])
+    gps = missionGPS(errand ? ['Paseo Las Américas', -827, 2] : sites[[2, 8, 4][stage]])
     initialDistance = Math.max(1, gps.route(car).length)
     wide = false
   }
@@ -35323,6 +35795,18 @@ const nightShift = (() => {
   function pause() {
     mode = 'pause'
     halt()
+    if (errand)
+      return panel(
+        t('Materiales para la ciudad', 'City supplies'),
+        '<p>' +
+          t(
+            'Sigue el GPS y pulsa T en la zona amarilla.',
+            'Follow the GPS and press T in the yellow zone.'
+          ) +
+          '</p>',
+        button(t('Seguir', 'Resume'), 'resume') +
+          button(t('Volver a la alcaldía', 'Back to city hall'), 'map')
+      )
     panel(
       t('En pausa', 'Paused'),
       guide() +
@@ -35342,6 +35826,10 @@ const nightShift = (() => {
     }
     if (id === 'collect' && mode === 'drive' && gps.arrived(car)) {
       halt()
+      if (errand) {
+        mode = 'delivered'
+        return finish()
+      }
       mode = 'choice'
       show()
       return
@@ -35387,8 +35875,9 @@ const nightShift = (() => {
       show()
     }
   }
-  function start() {
+  function start(run = null) {
     if (globalThis.shortStory || popup.open || raceStartedAt !== null || checkDeadline()) return
+    errand = run
     started = Date.now()
     clearInterval(ticker)
     previous = { car: { ...car }, driving, hoodView, viewPitch, viewYaw, issues: issueView }
@@ -35455,6 +35944,7 @@ const nightShift = (() => {
         { capture: true, signal: listeners.signal }
       )
     window.addEventListener('blur', halt, { signal: listeners.signal })
+    if (errand) return go()
     mode = 'intro'
     show()
   }
@@ -35477,6 +35967,1013 @@ const nightShift = (() => {
     scene3d.draw(dt, ms)
   }
   return { start, frame }
+})()
+
+</script>
+    <script>
+// A temporary street fair. Share the same geometry between city and street cameras.
+function districtModel(T, zone, level = 0) {
+  const group = new T.Group()
+  const buckets = new Map()
+  const cube = new T.BoxGeometry(),
+    crown = new T.IcosahedronGeometry(1, 1),
+    column = new T.CylinderGeometry(0.5, 0.5, 1, 12)
+  const tmp = new T.Object3D()
+  function part(shape, color, x, y, z, w, h, d, tilt = 0, roll = 0) {
+    tmp.position.set(x, y, z)
+    tmp.scale.set(w, h, d)
+    tmp.rotation.set(tilt, 0, roll)
+    tmp.updateMatrix()
+    if (!buckets.has(shape)) buckets.set(shape, [])
+    buckets.get(shape).push([tmp.matrix.clone(), color])
+  }
+  const box = (...args) => part(cube, ...args)
+  const pole = (x, z, h) => part(column, 0x25384a, x, h / 2, z, 0.35, h, 0.35)
+  const cream = 0xffefc4,
+    blue = 0x106190,
+    dark = 0x19293a,
+    yellow = 0xffb929
+  const shades = [0xea4842, 0x189c9d, 0xf59428]
+  function tree(x, z) {
+    pole(x, z, 3.7)
+    part(crown, 0x247452, x, 4, z, 2.55, 2.8, 2.55)
+    part(crown, 0x82bc4b, x - 0.5, 5.3, z - 0.5, 2.2, 2.4, 2.2)
+  }
+  function strings(x, z, length, vertical) {
+    for (let k = 0; k <= length; k++) {
+      const a = x + (vertical ? 0 : k),
+        b = z + (vertical ? k : 0)
+      const y = 6.4 - 0.95 * Math.sin((Math.PI * k) / length)
+      box(dark, a, y, b, vertical ? 0.09 : 1.08, 0.11, vertical ? 1.08 : 0.09)
+      if (k % 2 === 1)
+        part(crown, [yellow, cream, 0xff544b, 0x66deff][k % 8 >> 1], a, y - 0.22, b, 0.36, 0.4, 0.36)
+    }
+  }
+  function kiosk(x, z, n) {
+    const color = shades[n % 3]
+    box(0x94422c, x, 1.35, z, 10, 2.7, 6)
+    box(cream, x, 2.63, z + 0.2, 10.5, 0.25, 6.6)
+    for (let a of [-4.7, 4.7]) for (let b of [-2.65, 2.65]) pole(x + a, z + b, 5.1)
+    for (let k = -5; k <= 5; k++) {
+      const stripe = k % 2 ? color : cream
+      for (const side of [-1, 1])
+        box(stripe, x + k, 5.6, z + side * 2, 1.015, 0.36, 4.56, side * 0.41)
+      box(stripe, x + k, 4.45, z + 4, 1, 0.7, 0.24)
+    }
+    for (let j = -3; j <= 3; j++) part(column, yellow, x + j, 2.92, z + 2.9, 0.78, 0.18, 0.78)
+    for (let side of [-1, 1]) {
+      const u = x + side * 4
+      part(column, 0x996842, u, 1.18, z + 6, 2.4, 0.32, 2.4)
+      pole(u, z + 6, 1.16)
+      for (let k of [-1, 1]) box(color, u + k * 1.6, 0.6, z + 6, 0.87, 1.2, 0.87)
+    }
+  }
+  function lighting(x, z) {
+    for (let a of [-6, 6])
+      for (let b of [-5, 5]) {
+        pole(x + a, z + b, 6.4)
+        part(crown, cream, x + a, 6.6, z + b, 0.88, 0.94, 0.88)
+      }
+    for (const b of [-5, 5]) strings(x - 6, z + b, 12, false)
+    for (const a of [-6, 6]) strings(x + a, z - 5, 10, true)
+    tree(x - 2, z - 1)
+    tree(x + 2, z + 1)
+    for (const a of [-1, 1]) box(0xda7840, x, 1, z + 4 * a, 6, 0.65, 1.2)
+  }
+  function bus(x, z, n) {
+    box(0x535762, x, 0.35, z + 2, 16, 0.1, 7)
+    box([blue, 0xd85735, 0x238a80][n % 3], x, 2.2, z + 2, 12, 3.4, 4.7)
+    box(cream, x, 4, z + 2, 12.1, 0.4, 4.9)
+    for (let a = -5; a <= 5; a += 2)
+      for (let b of [-0.38, 4.38]) box(dark, x + a, 2.68, z + b, 1.8, 1.6, 0.15)
+    for (let a of [-4, 4])
+      for (let b of [-0.28, 4.28]) part(column, dark, x + a, 1, z + b, 1.9, 0.5, 1.9, Math.PI / 2)
+    box(dark, x + 6, 2.68, z + 2, 0.16, 1.65, 4.25)
+    for (let a of [-4, 4]) pole(x + a, z - 4, 4)
+    box(yellow, x, 4, z - 4, 10, 0.36, 3.8)
+    box(blue, x, 1, z - 4, 8, 0.45, 1)
+  }
+  function apartments() {
+    for (const side of [-1, 1]) {
+      const h = level ? 24 : 11
+      const x = side * 7
+      box(cream, x, h / 2, 0, 11, h, 17)
+      box(0xa54736, x, h + 0.5, 0, 12, 1, 18)
+      box(0xe2864f, x - 4.5, h / 2, 0, 2, h, 17.5)
+      for (let y = 2; y < h; y += 3) {
+        for (let k = -1; k <= 1; k++)
+          for (const wall of [-1, 1]) box(0x24506a, x + k * 3, y, wall * 8.6, 1.85, 1.45, 0.28)
+        for (let k = -2; k <= 2; k++) box(0x366581, x + side * 5.6, y, k * 3, 0.25, 1.5, 1.8)
+        box(0xfdf4da, x, y - 1, 9.2, 10, 0.3, 1.6)
+      }
+      box(0xd9ccae, x, h + 1.45, 0, 4, 1.5, 5)
+    }
+    tree(-10, 12)
+    tree(10, 12)
+  }
+  function workshop() {
+    box(0x778590, 0, 5, 2, 27, 10, 18)
+    for (let i = -2; i <= 2; i++) {
+      box(0xcedde1, i * 5.4, 11, 2, 5.9, 0.75, 19, 0, 0.29)
+      box(blue, i * 5.4, 4, 11.1, 4, 7, 0.25)
+    }
+    for (const x of [-10, -4]) {
+      part(column, 0x913935, x, 10, -9, 3.5, 20, 3.5)
+      for (let y of [14, 18]) part(column, cream, x, y, -9, 3.6, 2, 3.6)
+    }
+    box(yellow, 9, 2, -10, 9, 4, 4)
+  }
+  function utility() {
+    for (const x of [-8, 0, 8])
+      for (let j = -1; j <= 1; j++) {
+        box(dark, x, 2, j * 8, 7, 0.6, 7, 0.34)
+        for (let k = -1; k <= 1; k++) box(blue, x + k * 2.25, 2.3, j * 8, 2.12, 0.28, 6.8, 0.34)
+      }
+    for (const x of [-13, 13]) {
+      pole(x, -10, 14)
+      box(yellow, x, 13, -10, 1, 1, 6)
+    }
+  }
+  if (zone >= 0) {
+    box(zone === 5 ? 0x76af50 : 0xafa995, 0, 0.25, 0, 32, 0.45, 32)
+    box(cream, 0, 0.5, 14.5, 32, 0.2, 2)
+    if (zone === 0) apartments()
+    if (zone === 1) {
+      kiosk(-7, -4, 0)
+      kiosk(7, -4, 1)
+      if (level) kiosk(0, 7, 2)
+      tree(-12, 9)
+    }
+    if (zone === 2) workshop()
+    if (zone === 3) utility()
+    if (zone === 4) {
+      bus(0, -6, 0)
+      bus(0, 6, 1)
+      tree(-12, 0)
+      tree(12, 0)
+    }
+    if (zone === 5) {
+      for (let x of [-10, 0, 10]) for (let z of [-10, 10]) tree(x, z)
+      lighting(0, 0)
+    }
+  } else {
+    const places = [
+      [-20, -20],
+      [0, -20],
+      [20, -20],
+      [-20, 0],
+      [20, 0],
+      [-20, 20],
+      [0, 20],
+      [20, 20],
+    ]
+    const lots = [0, 1, 0, 1, 1, 0, 1, 0]
+    box(0xc4a97a, 0, 0.09, 0, 65, 0.18, 65)
+    for (let x of [-29, 29]) for (let z of [-30, -10, 10, 30]) tree(x, z)
+    for (let side of [-1, 1]) {
+      box(cream, side * 10, 0.23, 0, 3, 0.14, 64)
+      box(cream, 0, 0.23, side * 10, 64, 0.14, 3)
+      for (let j of [-30, -10, 10, 30]) pole(j, side * 30, 6.4)
+      for (let j of [-30, -10, 10]) strings(j, side * 30, 20, false)
+    }
+    // The central bandstand and the tricolor canopy.
+    part(column, 0x964c28, 0, 0.6, 0, 15, 1.2, 15)
+    for (const a of [-6, 6]) {
+      pole(a, -4, 7)
+      pole(a, 4, 7)
+      box(dark, a, 2.6, 4, 1.9, 3.3, 1.8)
+    }
+    for (let j = 0; j < 3; j++) box([yellow, blue, 0xe54541][j], 0, 7, -3.8 + j * 3.8, 15, 0.52, 3.8)
+    for (let j = -3; j <= 3; j++)
+      part(crown, cream, j * 1.45, 7.5, Math.abs(j) * 0.26 - 0.4, 0.33, 0.33, 0.33)
+    const count = [0, 0, 0]
+    places.forEach(([x, z], i) => {
+      const type = lots[i]
+      box(type < 0 ? 0x78a061 : 0xdbc691, x, 0.23, z, 16.8, 0.22, 16.8)
+      if (type < 0) {
+        for (const side of [-1, 1]) {
+          box(cream, x + side * 8.1, 0.39, z, 0.23, 0.1, 16.3)
+          box(cream, x, 0.39, z + side * 8.1, 16.3, 0.1, 0.23)
+        }
+      } else [kiosk, lighting, bus][type](x, z, count[type]++)
+    })
+  }
+  const mat = new T.MeshStandardMaterial({ roughness: 0.86 })
+  for (const [shape, items] of buckets) {
+    const mesh = new T.InstancedMesh(shape, mat, items.length)
+    items.forEach(([m, c], i) => {
+      mesh.setMatrixAt(i, m)
+      mesh.setColorAt(i, new T.Color(c))
+    })
+    group.add(mesh)
+  }
+
+  return group
+}
+
+</script>
+    <script>
+// Open land beside mapped streets. Distances and service radii are in metres.
+const mayorAreas = [
+  [
+    'Alta Vista',
+    [
+      [-450, -356],
+      [-26, -236],
+      [-434, -4],
+      [-194, -36],
+      [-250, -252],
+      [-418, -180],
+      [-298, -396],
+      [-130, -300],
+      [-338, -220],
+      [-114, -212],
+      [-50, -316],
+      [-314, -316],
+    ],
+  ],
+  [
+    'Unare',
+    [
+      [-3192, 1956],
+      [-2776, 1796],
+      [-2824, 2124],
+      [-3040, 1732],
+      [-2968, 1940],
+      [-3152, 1812],
+      [-2912, 1788],
+      [-3072, 2004],
+      [-2864, 1900],
+    ],
+  ],
+  [
+    'Los Olivos',
+    [
+      [1562, 1402],
+      [1874, 1218],
+      [1794, 1450],
+      [1858, 1330],
+      [1666, 1386],
+    ],
+  ],
+  [
+    'Uyapar',
+    [
+      [-783, 1200],
+      [-431, 1016],
+      [-615, 880],
+      [-663, 1056],
+      [-599, 976],
+      [-703, 1144],
+      [-719, 1272],
+    ],
+  ],
+]
+const lots = mayorAreas.flatMap(([, points], district) =>
+  points.map(([x, z]) => ({ x, z, district }))
+)
+const zoningPrices = [3, 3, 5, 4, 3, 2]
+function zoning(zones) {
+  const grid = mayorAreas.map(() => 2)
+  const demand = mayorAreas.map(() => 0)
+  const available = zones.map((z, i) => {
+    const d = lots[i].district
+    if (z === 3) grid[d] += 6
+    if (z >= 0 && z < 3) demand[d]++
+    return true
+  })
+  const remaining = grid.slice()
+  let homes = 0,
+    jobs = 60,
+    shops = 0,
+    served = 0
+  const reaches = (i, type, range) =>
+    zones.some(
+      (z, j) => type === z && Math.hypot(lots[i].x - lots[j].x, lots[i].z - lots[j].z) <= range
+    )
+  const details = zones.map((z, i) => {
+    const d = lots[i].district
+    const linked = reaches(i, 4, 220),
+      green = reaches(i, 5, 160),
+      smog = reaches(i, 2, 110)
+    if (z >= 0 && z < 3) available[i] = remaining[d]-- > 0
+    const beds =
+      z === 0 && available[i] ? 100 + (linked ? 60 : 0) + (green ? 40 : 0) - (smog ? 30 : 0) : 0
+    const work = available[i] && (z === 1 || z === 2) ? (z === 1 ? 90 : 180) + (linked ? 40 : 0) : 0
+    homes += beds
+    jobs += work
+    if (z === 1 && work) shops++
+    if (beds && linked) served++
+    return { linked, green, smog, beds, work, power: available[i] }
+  })
+  return { grid, demand, details, homes, jobs, served, shops, limit: Math.min(homes, jobs * 2) }
+}
+const mayor = (() => {
+  const t = (es, en) => (lang === 'es' ? es : en)
+  const names = () => [
+    t('Vivienda', 'Homes'),
+    t('Comercio', 'Shops'),
+    t('Industria', 'Industry'),
+    t('Energía', 'Power'),
+    t('Bus', 'Bus'),
+    t('Parque', 'Park'),
+  ]
+  const colors = ['#52cf8b', '#58b7ff', '#ffbc57', '#f8e35d', '#ab98ff', '#97da58']
+  const symbols = [
+    'M3 11L12 3L21 11V21H15V14H9V21H3Z',
+    'M3 10L5 4H19L21 10Q19 15 16 11Q12 15 8 11Q5 15 3 10 M5 14V21H19V14 M10 21V16H14V21',
+    'M2 21V10L9 6V11L16 7V12H21V21Z M17 10V3H20V10 M6 16H8M12 16H14',
+    'M14 2L4 14H11L10 22L20 9H13Z',
+    'M5 18V5Q5 3 12 3T19 5V18ZM5 12H19M8 15H9M15 15H16M7 18V21M17 18V21',
+    'M12 2L5 11H8L3 17H21L16 11H19ZM12 17V22',
+  ]
+  const svg = (i) =>
+    '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+    symbols[i] +
+    '"/></svg>'
+  const key = 'wayana.mayor.1'
+  function fresh() {
+    return {
+      zones: lots.map(() => -1),
+      cash: 20,
+      pop: 0,
+      month: 1,
+      area: 0,
+      won: false,
+      trip: false,
+      tax: 1,
+    }
+  }
+  let state = fresh()
+  try {
+    const data = JSON.parse(localStorage.getItem(key))
+    if (
+      data?.zones?.length === lots.length &&
+      data.zones.every((z) => Number.isInteger(z) && z >= -1 && z <= 5) &&
+      [data.cash, data.pop, data.month, data.area].every((v) => Number.isFinite(v) && v >= 0) &&
+      mayorAreas[data.area]
+    )
+      state = data
+  } catch {}
+  if (![0, 1, 2].includes(state.tax)) state.tax = 1
+  let stats = zoning(state.zones),
+    root,
+    selected = 0,
+    choice = -1,
+    pace = 1,
+    monthTime = 0,
+    started,
+    old,
+    freeCamera = false,
+    lastLang,
+    lastSave = 0
+  let models = [],
+    history = [],
+    lastLevel = -1,
+    toastUntil = 0
+  function storeCity() {
+    try {
+      localStorage.setItem(key, JSON.stringify(state))
+    } catch {}
+  }
+  function income() {
+    return (
+      1 +
+      Math.floor(
+        (state.pop / 180 +
+          stats.shops +
+          state.zones.filter((z, i) => z === 2 && stats.details[i].power).length) *
+          [0.65, 1, 1.5][state.tax]
+      )
+    )
+  }
+  function attach() {
+    if (!scene3d?.aerial) return
+    const zoneList = [...state.zones, state.won ? -2 : -1]
+    zoneList.forEach((type, i) => {
+      const level = type >= 0 && stats.details[i].linked && stats.details[i].power ? 1 : 0
+      const model = models[i]
+      if (model && model.type === type && model.level === level) return
+      if (model) {
+        model.street.removeFromParent()
+        model.air.removeFromParent()
+        for (const m of model.street.children) {
+          m.geometry.dispose()
+          m.material.dispose()
+          m.dispose()
+        }
+        models[i] = null
+      }
+      if (type === -1) return
+      const { x, z } = lots[i] || { x: -55, z: 42 }
+      const street = districtModel(THREE, type, level)
+      street.position.set(x, 0, z)
+      const air = street.clone()
+      scene3d.scene.add(street)
+      scene3d.aerial.scene.add(air)
+      models[i] = { street, air, type, level }
+    })
+  }
+  function fit() {
+    if (!root) return
+    const points = lots.filter((l) => l.district === state.area)
+    const xs = points.map((l) => l.x),
+      zs = points.map((l) => l.z)
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2,
+      z = (Math.min(...zs) + Math.max(...zs)) / 2
+    inclination = 32
+    azimuth = -0.13
+    freeCamera = false
+    const side = innerHeight <= 550 && innerWidth >= 550
+    const left = side ? Math.min(326, innerWidth * 0.56) : 0
+    const top = side ? 30 : $('mTop').getBoundingClientRect().bottom + 33
+    const bottom = side ? innerHeight - 35 : $('mBottom').getBoundingClientRect().top - 35
+    const middle = (top + bottom) / 2
+    let lo = 0.03,
+      hi = 3
+    for (let k = 0; k < 14; k++) {
+      zoomLevel = (lo + hi) / 2
+      centerX = x
+      centerZ = z
+      const [u, v] = flightPick((innerWidth + left) / 2, middle)
+      centerX += x - u
+      centerZ += z - v
+      const ok = points.every((l) => {
+        const [a, b] = projectMap(l.x, l.z)
+        return a > left + 30 && a < innerWidth - 33 && b > top && b < bottom
+      })
+      if (ok) lo = zoomLevel
+      else hi = zoomLevel
+    }
+    zoomLevel = lo
+    pins()
+    refreshMap()
+  }
+  function pins() {
+    $('mLots').innerHTML = lots
+      .map(({ x, z, district }, i) => {
+        if (district !== state.area) return ''
+        const [a, b] = projectMap(x, z)
+        const type = state.zones[i],
+          info = stats.details[i]
+        const preview =
+          choice >= 0 &&
+          Math.hypot(x - lots[choice].x, z - lots[choice].z) <= (selected === 4 ? 220 : 160) &&
+          (selected === 4 || selected === 5) &&
+          type === 0
+        return (
+          '<button data-lot="' +
+          i +
+          '" aria-label="' +
+          (type < 0 ? t('Terreno libre', 'Open lot') : names()[type]) +
+          ' ' +
+          (i + 1) +
+          '" class="lot ' +
+          (type < 0 ? 'free' : 'built') +
+          (i === choice ? ' selected' : '') +
+          (preview ? ' served' : '') +
+          '" style="left:' +
+          a +
+          'px;top:' +
+          b +
+          'px;--lot:' +
+          (colors[type] || colors[selected]) +
+          '">' +
+          (type < 0 ? '+' : !info.power ? '⚡' : svg(type)) +
+          '</button>'
+        )
+      })
+      .join('')
+    const ctx = $('mLines').getContext('2d')
+    ctx.canvas.width = innerWidth
+    ctx.canvas.height = innerHeight
+    if (choice >= 0 && state.zones[choice] === -1 && [2, 4, 5].includes(selected)) {
+      const r = selected === 4 ? 220 : selected === 2 ? 110 : 160
+      const { x, z } = lots[choice]
+      ctx.beginPath()
+      for (let i = 0; i <= 96; i++) {
+        const a = (i * Math.PI) / 48
+        ctx.lineTo(...projectMap(x + Math.cos(a) * r, z + Math.sin(a) * r))
+      }
+      ctx.fillStyle = colors[selected] + '38'
+      ctx.fill()
+      ctx.lineWidth = 2
+      ctx.setLineDash([6, 5])
+      ctx.strokeStyle = colors[selected]
+      ctx.stroke()
+    }
+  }
+  const action = (id, label, cls = '') =>
+    '<button data-city="' + id + '" class="' + cls + '">' + label + '</button>'
+  function advice() {
+    const a = state.area
+    if (state.zones.every((v, i) => v !== -1 || lots[i].district !== a)) {
+      if (stats.demand[a] > stats.grid[a])
+        return [3, t('Retira un edificio y coloca energía.', 'Remove a building and add power.')]
+      return [0, t('Sector lleno. Elige otro arriba.', 'District full. Choose another above.')]
+    }
+    if (stats.demand[a] > stats.grid[a])
+      return [
+        3,
+        t('Hay edificios sin luz. Instala energía.', 'Buildings need power. Add a solar plant.'),
+      ]
+    if (!state.zones.includes(0))
+      return [0, t('Construye viviendas. Toca un + en el mapa.', 'Build homes. Tap a + on the map.')]
+    if (stats.demand[a] === stats.grid[a])
+      return [3, t('Instala energía para sumar 6 conexiones.', 'Add solar for 6 more connections.')]
+    if (!stats.shops)
+      return [
+        1,
+        t('Abre un comercio para crear empleos. Toca un +.', 'Open a shop to create jobs. Tap a +.'),
+      ]
+    if (stats.jobs * 2 <= stats.homes)
+      return [
+        stats.shops ? 2 : 1,
+        t('Faltan empleos. Abre comercios o industrias.', 'Create jobs with shops or industry.'),
+      ]
+    if (!stats.served && state.zones.includes(1))
+      return [4, t('Pon una parada cerca de las viviendas.', 'Place a bus stop near homes.')]
+    if (!state.zones.includes(5) && stats.served)
+      return [
+        5,
+        t('Un parque cerca de las casas atrae familias.', 'Parks near homes attract more families.'),
+      ]
+    if (stats.limit >= 1000 && !state.won)
+      return [
+        0,
+        t(
+          '¡Hay espacio para mil! Acelera con 3× o sigue construyendo.',
+          'Room for 1,000! Use 3× or keep building.'
+        ),
+      ]
+    return [0, t('Agrega viviendas cerca del bus o el parque.', 'Add homes near a bus or park.')]
+  }
+  function preview(i) {
+    const z = state.zones.slice(),
+      prior = z[i]
+    z[i] = prior < 0 ? selected : -1
+    return {
+      result: zoning(z),
+      blocked: prior < 0 && selected < 3 && stats.demand[state.area] >= stats.grid[state.area],
+      price: prior < 0 ? zoningPrices[selected] : -zoningPrices[prior],
+      prior,
+    }
+  }
+  function describe() {
+    const [kind, hint] = advice()
+    if (choice < 0) {
+      const descriptions = [
+        t('Viviendas para 100 vecinos.', 'Homes for 100 residents.'),
+        t('90 empleos y más ingresos.', '90 jobs and extra income.'),
+        t('180 empleos. Aléjala de las casas.', '180 jobs. Keep away from homes.'),
+        t('Energía para 6 edificios.', 'Power for 6 buildings.'),
+        t('Conecta casas y empleos a 220 m.', 'Links homes and jobs within 220 m.'),
+        t('40 vecinos más por vivienda a 160 m.', '40 more residents per home within 160 m.'),
+      ]
+      return (
+        '<b>' +
+        (selected === kind ? hint : descriptions[selected] + ' ' + t('Toca un +.', 'Tap a +.')) +
+        '</b>'
+      )
+    }
+    const { result, price, prior, blocked } = preview(choice)
+    const more = result.details[choice]
+    const p = prior >= 0 ? stats.details[choice] : more
+    let desc = prior >= 0 ? t('Retirar', 'Remove') + ' ' + names()[prior] : names()[selected]
+    if (prior < 0) {
+      desc +=
+        ' · ' +
+        [
+          p.beds + t(' plazas', ' beds'),
+          p.work + t(' empleos', ' jobs'),
+          p.work + t(' empleos', ' jobs'),
+          t('+6 conexiones', '+6 connections'),
+          result.served - stats.served + t(' viviendas conectadas', ' homes linked'),
+          t('Radio de 160 m', '160 m radius'),
+        ][selected]
+      if (blocked) desc = t('Sin luz. Primero instala energía.', 'No power. Install solar first.')
+    }
+    const money = state.cash - price
+    return (
+      '<span><b>' +
+      desc +
+      '</b><small>' +
+      t('Capacidad', 'Capacity') +
+      ' ' +
+      stats.limit +
+      ' → ' +
+      result.limit +
+      ' · ' +
+      t('Caja', 'Cash') +
+      ' $' +
+      state.cash +
+      ' → $' +
+      money +
+      '</small></span>' +
+      action('cancel', '×') +
+      (blocked
+        ? action('type3', t('Energía', 'Power'), 'confirm')
+        : money >= 0
+          ? action('build', prior < 0 ? t('Construir', 'Build') : t('Retirar', 'Remove'), 'confirm')
+          : '<b>' + t('Falta dinero', 'Need funds') + '</b>')
+    )
+  }
+  function ui() {
+    lastLang = lang
+    $('mTabs').innerHTML = mayorAreas
+      .map(([name], i) => action('area' + i, name, state.area === i ? 'on' : ''))
+      .join('')
+    $('mTools').innerHTML = names()
+      .map(
+        (name, i) =>
+          '<button data-city="type' +
+          i +
+          '" style="--lot:' +
+          colors[i] +
+          '" aria-pressed="' +
+          (selected === i) +
+          '">' +
+          svg(i) +
+          '<b>' +
+          name +
+          '</b><small>$' +
+          zoningPrices[i] +
+          '</small></button>'
+      )
+      .join('')
+    $('mHint').innerHTML = describe()
+    $('mOther').innerHTML =
+      action('undo', t('↶ Deshacer', '↶ Undo')) +
+      action('speed', pace === 0 ? '▶' : pace + '×') +
+      action(
+        'trip',
+        state.trip ? t('✓ Materiales', '✓ Supplies') : t('Manejar · +$5', 'Drive · +$5')
+      ) +
+      action('budget', t('Impuestos', 'Taxes')) +
+      action('extra', t('Más', 'More'))
+    $('mOther').firstChild.disabled = !history.length
+    $('mOther').children[2].disabled = state.trip
+    $('mGoal').textContent = state.won
+      ? t('Ciudad libre', 'Free play')
+      : t('Meta · 1.000 vecinos', 'Goal · 1,000 residents')
+    $('fairExit').textContent = t('Mapa', 'Map') + ' ↗'
+    meters()
+    if (freeCamera) {
+      pins()
+      refreshMap()
+    } else fit()
+  }
+  function meters() {
+    $('mCount').textContent = Math.floor(state.pop).toLocaleString(lang === 'es' ? 'es-VE' : 'en-US')
+    $('mBar').value = state.pop
+    $('mCash').textContent = '$' + state.cash
+    $('mIncome').textContent = '+$' + income() + '/' + t('mes', 'mo')
+    $('mInfo').textContent =
+      t('Capacidad ', 'Capacity ') +
+      stats.limit +
+      '  ·  ' +
+      t('Empleos ', 'Jobs ') +
+      stats.jobs +
+      '  ·  ' +
+      t('Luz ', 'Power ') +
+      stats.demand[state.area] +
+      '/' +
+      stats.grid[state.area]
+    $('mMonth').textContent = t('Mes ', 'Month ') + state.month
+  }
+  function tell(s) {
+    $('mNews').hidden = false
+    $('mNews').textContent = s
+    toastUntil = performance.now() + 2400
+  }
+  function update() {
+    stats = zoning(state.zones)
+    selected = advice()[0]
+    choice = -1
+    attach()
+    storeCity()
+    ui()
+  }
+  function panel(title, body, actions) {
+    $('mModal').hidden = false
+    $('mModal').innerHTML =
+      '<article><small>WAYANA　/　PUERTO ORDAZ</small><h2>' +
+      title +
+      '</h2><p>' +
+      body +
+      '</p><footer>' +
+      actions +
+      '</footer></article>'
+  }
+  function act(id) {
+    if (id === 'budget')
+      return panel(
+        t('Impuestos', 'Taxes'),
+        t(
+          'Elige la tasa municipal. Menos impuestos atraen vecinos más rápido. Con una tasa alta aumenta la recaudación.',
+          'Lower taxes attract residents faster. Higher taxes raise more money.'
+        ) +
+          '<br><br>' +
+          t('Ingreso mensual', 'Monthly revenue') +
+          ' · $' +
+          income(),
+        [6, 10, 15]
+          .map((n, i) =>
+            action(
+              'tax' + i,
+              n +
+                '% · ' +
+                [t('Crecer', 'Grow'), t('Equilibrio', 'Balanced'), t('Recaudar', 'Earn')][i],
+              state.tax === i ? 'confirm' : ''
+            )
+          )
+          .join('') + action('close', t('Volver', 'Back'))
+      )
+    if (id.startsWith('tax')) {
+      state.tax = +id.slice(3)
+      act('close')
+      storeCity()
+      meters()
+      return
+    }
+    if (id === 'zoomIn' || id === 'zoomOut') {
+      zoom(id === 'zoomIn' ? 1.4 : 1 / 1.4, innerWidth / 2, innerHeight / 2)
+      return
+    }
+    if (id === 'center') return fit()
+    if (id === 'leave') return leave()
+    if (id === 'close') {
+      $('mModal').hidden = true
+      return
+    }
+    if (id === 'extra')
+      return panel(
+        t('Alcaldía', 'City hall'),
+        t(
+          'Atrae 1.000 vecinos. Cada empleo sostiene a dos personas. Las casas crecen junto al bus y los parques. El sol alimenta la red de cada sector. Toca un edificio para retirarlo y recuperar su costo.',
+          'Attract 1,000 residents. Each job supports two people. Homes grow near buses and parks. Solar power serves its district. Tap a building for a full refund.'
+        ),
+        action('close', t('Seguir', 'Continue'), 'confirm') +
+          action('lang', lang === 'es' ? 'English' : 'Español') +
+          musicButton() +
+          action('election', t('Elecciones', 'Election')) +
+          (state.won ? action('festival', t('Ver feria', 'View fair')) : '') +
+          action('reset', t('Nueva ciudad', 'New city'))
+      )
+    if (id === 'lang') {
+      changeLanguage()
+      ui()
+      return act('extra')
+    }
+    if (id === 'reset')
+      return panel(
+        t('¿Empezar de cero?', 'Start over?'),
+        t('Esto borra solo las obras de tu alcaldía.', 'This clears only your city builds.'),
+        action('close', t('Cancelar', 'Cancel')) +
+          action('restart', t('Reiniciar', 'Restart'), 'confirm')
+      )
+    if (id === 'restart') {
+      freeCamera = false
+      state = fresh()
+      history = []
+      monthTime = 0
+      pace = 1
+      act('close')
+      return update()
+    }
+    if (id === 'election') {
+      leave()
+      return story()
+    }
+    if (id === 'festival') {
+      leave()
+      centerX = -55
+      centerZ = 42
+      zoomLevel = clamp(innerWidth / 102, 2, 6)
+      inclination = 44
+      azimuth = -0.25
+      refreshMap()
+      return
+    }
+    if (id === 'trip' && !state.trip) {
+      leave()
+      return nightShift.start((ok) => {
+        if (ok) {
+          state.trip = true
+          state.cash += 5
+          storeCity()
+        }
+        start()
+        if (ok) tell(t('Materiales entregados · +$5', 'Supplies delivered · +$5'))
+      })
+    }
+    if (id === 'speed') {
+      pace = pace === 1 ? 3 : pace === 3 ? 0 : 1
+    }
+    if (id === 'undo' && history.length) {
+      const { slot, prior, price } = history.at(-1)
+      if (state.cash + price < 0) return tell(t('Espera al próximo cobro.', 'Wait for more income.'))
+      history.pop()
+      state.cash += price
+      state.zones[slot] = prior
+      freeCamera = false
+      state.area = lots[slot].district
+      return update()
+    }
+    if (id.startsWith('area')) {
+      freeCamera = false
+      state.area = +id.slice(4)
+      choice = -1
+      selected = advice()[0]
+    }
+    if (id.startsWith('type')) {
+      selected = +id.slice(4)
+      if (state.zones[choice] >= 0) choice = -1
+    }
+    if (id === 'cancel') choice = -1
+    if (id === 'build' && choice >= 0) {
+      const { prior, price, result, blocked } = preview(choice)
+      if (state.cash < price || blocked) return
+      const delta = result.limit - stats.limit
+      state.zones[choice] = prior < 0 ? selected : -1
+      state.cash -= price
+      history.push({ slot: choice, prior, price })
+      const kind = prior < 0 ? selected : prior
+      update()
+      tell(
+        names()[kind] +
+          ' · ' +
+          (delta
+            ? (delta > 0 ? '+' : '') + delta + t(' de capacidad', ' capacity')
+            : prior >= 0
+              ? t('Reembolso +$', 'Refund +$') + -price
+              : [
+                  t('Viviendas listas', 'Homes ready'),
+                  t('Locales abiertos', 'Stores open'),
+                  t('Taller abierto', 'Workshop open'),
+                  t('Red ampliada', 'Power expanded'),
+                  t('Ruta abierta', 'Route opened'),
+                  t('Parque abierto', 'Park opened'),
+                ][kind])
+      )
+      return
+    }
+    ui()
+  }
+  function zoom(factor, x, y) {
+    const [a, b] = flightPick(x, y)
+    zoomLevel = clamp(zoomLevel * factor, 0.32, 4)
+    const [u, v] = flightPick(x, y)
+    centerX += a - u
+    centerZ += b - v
+    freeCamera = true
+    pins()
+    refreshMap()
+  }
+  function start() {
+    if (
+      root ||
+      globalThis.shortStory ||
+      popup.open ||
+      raceStartedAt !== null ||
+      !scene3d?.aerial ||
+      checkDeadline()
+    )
+      return
+    started = Date.now()
+    clearInterval(ticker)
+    globalThis.mayorOpenNow = true
+    if (!full) showMap(true)
+    old = { centerX, centerZ, azimuth, inclination, zoomLevel, issueView }
+    normalMap()
+    stop()
+    closeSearch()
+    document.body.classList.add('buildingCity')
+    root = document.createElement('section')
+    root.id = 'mayor'
+    document.body.append(root)
+    root.innerHTML =
+      '<canvas id="mLines"></canvas><div id="mLots"></div><div id="mTop"><div id="mStatus"><div><small id="mGoal"></small><b id="mCount"></b><progress id="mBar" max="1000"></progress></div><div><small id="mMonth"></small><b id="mCash"></b> <span id="mIncome"></span></div><button id="fairExit" data-city="leave"></button></div><div id="mTabs"></div></div><div id="mZoom"><button data-city="zoomIn">+</button><button data-city="center">◎</button><button data-city="zoomOut">−</button></div><div id="mNews" hidden></div><section id="mBottom"><div id="mHint"></div><div id="mTools"></div><div id="mInfo"></div><div id="mOther"></div></section><div id="mModal" hidden></div>'
+    freeCamera = false
+    let dragStart
+    root.onwheel = (e) => {
+      if (!$('mModal').hidden) return
+      e.preventDefault()
+      zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY)
+    }
+    root.onpointerdown = (e) => {
+      if (e.target !== root) return
+      dragStart = [e.clientX, e.clientY]
+      root.setPointerCapture(e.pointerId)
+    }
+    root.onlostpointercapture = () => (dragStart = null)
+    root.onpointermove = (e) => {
+      if (!dragStart || !root.hasPointerCapture(e.pointerId)) return
+      const [x, z] = flightPick(...dragStart)
+      dragStart = [e.clientX, e.clientY]
+      const [a, b] = flightPick(...dragStart)
+      centerX += x - a
+      centerZ += z - b
+      freeCamera = true
+      pins()
+      refreshMap()
+    }
+    root.onclick = (e) => {
+      const lot = e.target.closest('[data-lot]')
+      if (lot) {
+        choice = +lot.dataset.lot
+        return ui()
+      }
+      const id = e.target.closest('[data-city]')?.dataset.city
+      if (id) act(id)
+    }
+    choice = -1
+    selected = advice()[0]
+    attach()
+    ui()
+  }
+  function leave() {
+    if (!root) return
+    root.remove()
+    root = null
+    globalThis.mayorOpenNow = false
+    document.body.classList.remove('buildingCity')
+    if (g.deadline && !g.done) g.deadline += Date.now() - started
+    ;({ centerX, centerZ, azimuth, inclination, zoomLevel, issueView } = old)
+    if (issueView) showIssues()
+    storeCity()
+    save()
+    render()
+    resumeTerm()
+    refreshMap()
+  }
+  function frame(dt, ms) {
+    if (lastLang !== lang) ui()
+    if (ms > toastUntil) $('mNews').hidden = true
+    if (!pace || !$('mModal').hidden || document.hidden) return
+    const prev = Math.floor(state.pop)
+    const target = stats.limit
+    state.pop += clamp(target - state.pop, -dt * pace * 7, dt * pace * [4.8, 3.4, 2.3][state.tax])
+    monthTime += dt * pace
+    if (monthTime >= 15) {
+      state.month++
+      monthTime -= 15
+      state.cash += income()
+      if (choice >= 0) $('mHint').innerHTML = describe()
+      meters()
+    }
+    if (prev !== Math.floor(state.pop)) {
+      meters()
+      const step = Math.floor(state.pop / 250)
+      if (step > 0 && step < 4 && step > lastLevel)
+        tell(
+          [
+            null,
+            t('250 vecinos · La plaza vuelve a tener vida', '250 residents · The plaza comes alive'),
+            t('500 vecinos · ¡Ya vamos por la mitad!', '500 residents · Halfway there!'),
+            t('750 vecinos · La feria está cerca', '750 residents · Almost time for the fair'),
+          ][step]
+        )
+      lastLevel = step
+    }
+    if (ms - lastSave > 2500) {
+      lastSave = ms
+      storeCity()
+    }
+    if (state.pop >= 1000 && !state.won) {
+      state.won = true
+      if (!g.done) {
+        g.feria = true
+        tally(g)
+        save()
+      }
+      attach()
+      storeCity()
+      ui()
+      panel(
+        t('¡Mil vecinos!', '1,000 residents!'),
+        t(
+          '«¿Venezuela se arregló?» «Bueno, ¡la plaza está full!» Abriste la feria de Plaza del Hierro.',
+          'You opened the Plaza del Hierro night market.'
+        ) +
+          ' ' +
+          (g.done ? '' : t('Economía +10.', 'Economy +10.')),
+        action('festival', t('Ver la feria', 'See the fair'), 'confirm') +
+          action('close', t('Seguir construyendo', 'Keep building'))
+      )
+    }
+  }
+  addEventListener('pagehide', storeCity)
+  return {
+    start,
+    leave,
+    fit,
+    frame,
+    attach,
+    get active() {
+      return !!root
+    },
+  }
 })()
 
 </script>
@@ -35664,6 +37161,10 @@ addEventListener('keydown', (e) => {
   const k = e.code
   if (k === 'KeyL' && !e.repeat) return changeLanguage()
   if (popup.open) return
+  if (mayor.active) {
+    if (k === 'Escape' || k === 'KeyM') mayor.leave()
+    return
+  }
   if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
   if (k === 'KeyG') {
@@ -35722,6 +37223,7 @@ document.querySelectorAll('[data-move]').forEach((b) => {
 })
 function resize() {
   if (scene3d) scene3d.resize()
+  if (mayor.active) return mayor.fit()
   if (full && issueView) fitIssues()
   else if (full) return limitMap()
   refreshMap()
@@ -35740,6 +37242,7 @@ function frame(ms) {
   last = ms
   if (popup.open || document.hidden || raceStartedAt !== null) return
   if (globalThis.shortStory) return globalThis.shortStory.frame(Math.min(raw, 0.2), ms)
+  if (mayor.active) return mayor.frame(Math.min(raw, 0.25), ms)
   if (full) return walkOnMap(dt)
   fps += 0.04 * (1 / Math.max(0.001, raw) - fps)
   let sub = Math.ceil(dt / 0.014)
@@ -35787,14 +37290,16 @@ if (scene3d?.aerial) {
       markPoint(point)
     }
   }
+  mayor.attach()
   openLandmark()
   if (location.hash === '#turno') nightShift.start()
+  else if (location.hash === '#alcaldia' || (!location.hash && !g.deadline)) mayor.start()
   addEventListener('hashchange', openLandmark)
 } else {
   $('unavailable').hidden = false
   $('unavailable').textContent = tr('Enable WebGL and reload to explore the city.')
 }
-if (!globalThis.shortStory) resumeTerm()
+if (!globalThis.shortStory && !mayor.active) resumeTerm()
 
 // Only the packaged loopback preview has an offline worker. Opening the HTML
 // directly needs neither an HTTP server nor service-worker support.
