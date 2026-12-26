@@ -3434,6 +3434,275 @@ body:has(#pique:not([hidden])) #world {
     max-width: 40%;
   }
 }
+#mayor.gov > :not(#council),
+#mayor:not(.gov) #council {
+  display: none !important;
+}
+#mayor .lot.boost {
+  background: #ffda53;
+  color: #10243b;
+  border: 3px solid white;
+}
+#council {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --mint: #87f3be;
+  color: #fffdf4;
+  font-size: 14px;
+  font-weight: 650;
+}
+#council :is(header, aside, article) {
+  position: absolute;
+  pointer-events: auto;
+  border: 1px solid #ffffff40;
+  background: #10283df7;
+  border-radius: 20px;
+  box-shadow: 0 6px 20px #02182847;
+  padding: 16px;
+}
+#council header,
+#council .cTicker,
+#council section,
+#cMoney,
+#council footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#council header {
+  left: 18px;
+  top: 18px;
+  padding: 9px 12px;
+}
+#council header b {
+  margin-right: 12px;
+  color: var(--yellow);
+}
+#council aside {
+  right: 18px;
+  top: 18px;
+  width: min(418px, 47vw);
+  max-height: calc(100% - 42px);
+  overflow: auto;
+  touch-action: pan-y;
+}
+#council article {
+  left: 18px;
+  bottom: 32px;
+  width: min(510px, 100% - min(418px, 47vw) - 54px);
+}
+#council section {
+  justify-content: space-between;
+  border-top: 1px solid #ffffff26;
+  padding: 14px 0;
+}
+#council section div + div {
+  display: flex;
+  gap: 3px;
+}
+#council small {
+  display: block;
+  font-size: 12px;
+  color: #c0d8ea;
+  line-height: 1.3;
+  margin-top: 4px;
+}
+#mayor #council button {
+  background: #304b63;
+  color: white;
+  padding: 9px;
+  font-size: 13px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+#mayor #council button[aria-pressed='true'],
+#mayor #council button[data-city='buildMode'] {
+  background: var(--yellow);
+  color: #142b40;
+}
+#council .cTicker strong {
+  font-size: 17px;
+  flex: 1;
+}
+#council progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--mint);
+  margin: 7px 0;
+}
+#cMoney {
+  justify-content: space-between;
+  font-size: 22px;
+  padding: 8px 0;
+}
+#cBalance {
+  font-size: 13px;
+  color: #d6e7f5;
+  margin-bottom: 12px;
+}
+#cStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+#cStats b {
+  display: block;
+  font-size: 26px;
+}
+#cStats span {
+  font-size: 15px;
+}
+#council .up,
+#council a {
+  color: var(--mint);
+}
+#council .down {
+  color: #ff9e88;
+}
+#cGoal {
+  color: var(--yellow);
+}
+#council p {
+  margin: 10px 0 0;
+}
+#cCoach {
+  margin-top: 10px;
+  padding: 12px;
+  background: #082032;
+  border-radius: 12px;
+  line-height: 1.4;
+}
+#cCoach p {
+  margin: 6px 0;
+}
+#council footer {
+  justify-content: space-between;
+}
+@media (max-width: 820px) and (orientation: portrait) {
+  #council {
+    font-size: 12px;
+    pointer-events: auto;
+    overflow: auto;
+    touch-action: pan-y;
+    padding: 8px 8px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  #council :is(header, aside, article) {
+    position: static;
+    width: 100%;
+    padding: 10px;
+    max-height: none;
+    overflow: visible;
+    border-radius: 14px;
+  }
+  #council header {
+    margin-bottom: clamp(24px, 100vh - 733px, 26vh);
+  }
+  #council header b {
+    flex: 1;
+    margin: 0;
+  }
+  #council aside {
+    order: 3;
+  }
+  #council section {
+    padding: 7px 0;
+  }
+  #cStats {
+    gap: 6px;
+    margin-top: 6px;
+  }
+  #cStats b {
+    font-size: 20px;
+  }
+  #council p,
+  #council small {
+    margin-top: 2px;
+    font-size: 11px;
+  }
+  #cMoney {
+    padding: 0;
+    font-size: 18px;
+  }
+  #cBalance {
+    margin-bottom: 5px;
+    font-size: 11px;
+  }
+  #mayor #council button {
+    padding: 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 900px) and (orientation: landscape) {
+  #council :is(header, article, aside) {
+    padding: 8px;
+    font-size: 11px;
+  }
+  #council :is(header, article) {
+    left: 6px;
+    width: 49%;
+  }
+  #council aside {
+    right: 6px;
+    top: 6px;
+    max-height: calc(100% - 12px);
+  }
+  #council section {
+    padding: 5px 0;
+    flex-wrap: wrap;
+  }
+  #mayor #council button {
+    padding: 6px;
+    font-size: 11px;
+  }
+  #cStats {
+    gap: 4px;
+  }
+}
+#council header {
+  right: auto;
+}
+#cProject {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #ffffff32;
+  margin-top: 10px;
+  padding-top: 9px;
+}
+#cProject small {
+  color: var(--mint);
+  margin: 0;
+}
+#mayor #cProject button {
+  background: var(--mint);
+  color: #132942;
+}
+@media (max-width: 820px) and (orientation: portrait) {
+  #council header {
+    margin-bottom: clamp(20px, 100vh - 790px, 24vh);
+  }
+}
+@media (max-width: 400px) {
+  #council header b {
+    font-size: 10px;
+  }
+  #mayor #mTabs button {
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  #council .cTicker strong {
+    font-size: 13px;
+  }
+}
 </style>
   </head>
   <body>
@@ -12992,7 +13261,7 @@ function updateIssues() {
     const es = lang === 'es'
     if ($('mayorOpen'))
       $('mayorOpen').innerHTML =
-        '<small>' + (es ? 'CONSTRUIR' : 'BUILD') + '</small>' + (es ? 'Alcaldía' : 'Mayor')
+        '<small>' + (es ? 'GOBERNAR' : 'GOVERN') + '</small>' + (es ? 'Alcaldía' : 'Mayor')
     $('nightShift').innerHTML =
       '<small>ALTA VISTA · GPS</small>' +
       (g.uyapar ? '✓ ' : '') +
@@ -30568,6 +30837,39 @@ function createAerial({ T, renderer, batch, solid, surfaces, texture, models }) 
     }
     return base
   }
+  // Reuse one vehicle mesh as the camera moves between districts.
+  const traffic = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial(), 6000)
+  const vehicle = new T.Object3D(),
+    paint = new T.Color()
+  traffic.frustumCulled = false
+  scene.add(traffic)
+  function moveCars() {
+    let n = 0
+    for (const { group, ways } of cache.values()) {
+      if (!group.visible) continue
+      const { x: ox, z: oz } = group.position
+      function add(x, z, a, id, bus) {
+        if (x < ox || x >= ox + size || z < oz || z >= oz + size || n >= 6000) return
+        if (
+          bus &&
+          globalThis.mayorOpenNow &&
+          (globalThis.transitLevel === 0 || (globalThis.transitLevel === 1 && id % 2))
+        )
+          return
+        vehicle.position.set(x, bridgeRise(x, z) + (bus ? 1.55 : 0.85), z)
+        vehicle.rotation.y = a
+        vehicle.scale.set(bus ? 2.55 : 2, bus ? 2.95 : 1.5, bus ? 9.5 : 4.6)
+        vehicle.updateMatrix()
+        traffic.setMatrixAt(n, vehicle.matrix)
+        traffic.setColorAt(n++, paint.set(bus ? 0xf4ad26 : paintColors[id % paintColors.length]))
+      }
+      for (const way of ways)
+        for (const sign of [-1, 1]) sampleFlow(way, globalThis.cityFlowTime || 0, false, sign, add)
+    }
+    traffic.count = n
+    traffic.instanceMatrix.needsUpdate = true
+    if (traffic.instanceColor) traffic.instanceColor.needsUpdate = true
+  }
   function makeTile(ix, iz) {
     const ox = ix * size,
       oz = iz * size
@@ -30764,29 +31066,6 @@ function createAerial({ T, renderer, batch, solid, surfaces, texture, models }) 
         }
       }
       eachFrontageTree(ox, oz, size, (x, z, h, palm) => tree(x, z, h, palm ? 2 : 1))
-      // Keep the overview inexpensive. Road traffic here is a snapshot of
-      // the same directional flow sampled by the street renderer.
-      for (const way of localWays({ x: ox + size / 2, z: oz + size / 2 }, data[0], 345)) {
-        for (const sign of [1, -1]) {
-          sampleFlow(way, 0, false, sign, (x, z, a, id, bus) => {
-            if (x < ox || x >= ox + size || z < oz || z >= oz + size) return
-            const elevation = bridgeRise(x, z)
-            const hue = bus ? 0xf4ad26 : paintColors[id % paintColors.length]
-            prism(
-              shell,
-              x - ox,
-              z - oz,
-              bus ? 2.55 : 2,
-              bus ? 9.5 : 4.6,
-              elevation + 0.08,
-              elevation + (bus ? 2.95 : 1.5),
-              0x243648,
-              hue,
-              -a
-            )
-          })
-        }
-      }
       for (const { x, z, angle, color } of parkedCars(data[2], ox, oz, size)) {
         prism(shell, x - ox, z - oz, 1.9, 4.35, 0, 1.38, 0x43505a, color, angle)
       }
@@ -30820,6 +31099,7 @@ function createAerial({ T, renderer, batch, solid, surfaces, texture, models }) 
     scene.add(group)
     return {
       group,
+      ways: localWays({ x: ox + size / 2, z: oz + size / 2 }, data[0], 345),
       dispose() {
         scene.remove(group)
         mesh.material.dispose()
@@ -30921,6 +31201,7 @@ function createAerial({ T, renderer, batch, solid, surfaces, texture, models }) 
       const { x, z } = tile.group.position
       tile.group.userData.focus.set(x - centerX, z + size - centerZ, x, z + size)
     }
+    moveCars()
     renderer.render(scene, cam)
     if (pending) refreshMap()
     return {
@@ -36173,6 +36454,421 @@ function districtModel(T, zone, level = 0) {
 
 </script>
     <script>
+// Fictional game rules. All monetary units are millions of game dollars.
+const policyStart = () => ({
+  choices: [1, 1, 1, 0, 0],
+  month: 1,
+  cash: 22,
+  scores: [46, 42, 72, 63],
+  streak: 0,
+  won: false,
+  project: -1,
+})
+function policyForecast({ choices, month, cash, scores }) {
+  const [tax, health, bus, bet, crime] = choices
+  const event = Math.floor((month - 1) / 4) % 5
+  const revenue = [9, 13, 18][tax] + bet * 3 + crime * 5 + Math.floor(scores[3] / 30)
+  const costs = 6 + health * 3 + bus * 2 + (crime ? 0 : 1) + (event === 3 ? 2 : 0)
+  const net = revenue - costs
+  const debt = cash + net < 0 ? 2 : 0
+  const targets = [
+    27 + health * 31 - bet * 7 - (event === 1 ? 12 : 0),
+    23 + bus * 34 - (event === 2 ? 13 : 0),
+    86 - bet * 25 - crime * 51,
+    61 - tax * 20 + bus * 13 + health * 5 - crime * 15 - bet * 5 + (event === 4 ? 5 : 0),
+  ]
+  const delta = scores.map(
+    (n, i) => Math.max(-7, Math.min(7, Math.round((targets[i] - n) / 4))) - debt
+  )
+  const next = scores.map((n, i) => Math.max(0, Math.min(100, n + delta[i])))
+  return { revenue, costs, net, event, next, delta: next.map((n, i) => n - scores[i]) }
+}
+function policyMonth(s) {
+  const f = policyForecast(s)
+  s.cash += f.net
+  s.scores = f.next
+  s.month++
+  s.streak = s.cash >= 0 && s.scores.every((x) => x >= 65) ? s.streak + 1 : 0
+  if (s.streak >= 3 && s.month >= 21) s.won = true
+}
+function cityCouncil(host, t, action, onWin) {
+  const key = 'wayana.council.1'
+  let s = policyStart(),
+    seconds = 0,
+    pace = 1
+  try {
+    const a = JSON.parse(localStorage.getItem(key))
+    if (
+      a?.choices?.length === 5 &&
+      a.choices.every((v, i) => Number.isInteger(v) && v >= 0 && v < (i < 3 ? 3 : 2)) &&
+      a.scores?.length === 4 &&
+      a.scores.every((n) => Number.isInteger(n) && n >= 0 && n <= 100) &&
+      [a.cash, a.month, a.streak, a.project].every(Number.isSafeInteger)
+    )
+      s = a
+  } catch {}
+  function saveCouncil() {
+    try {
+      localStorage.setItem(key, JSON.stringify(s))
+    } catch {}
+  }
+  const sign = (n) => (n > 0 ? '+' + n : String(n))
+  const money = (n) => (n < 0 ? '−' : '') + '$' + Math.abs(n) + 'M'
+  const labels = () => [
+    t('Salud', 'Health'),
+    t('Movilidad', 'Mobility'),
+    t('Seguridad', 'Safety'),
+    t('Apoyo', 'Approval'),
+  ]
+  const local = document.documentElement.dataset.scenarios === 'local'
+  let currentLang,
+    request = 0,
+    motion = 0
+  const projects = () => [
+    [t('Ruta nocturna a Orinokia', 'Orinokia night bus'), 1, 4],
+    [t('Guardia extra en Uyapar', 'Extra Uyapar shift'), 0, 5],
+    [t('Iluminar paradas en Unare', 'Light stops in Unare'), 2, 4],
+    [t('Desvío por Los Olivos', 'Los Olivos detour'), 1, 3],
+    [t('Concierto en la plaza', 'Plaza concert'), 3, 6],
+  ]
+  function tip(f) {
+    const [tax, health, bus, bet, crime] = s.choices
+    if (s.cash + f.net < 0)
+      return f.net <= 0
+        ? t(
+            'Deuda −2 a todo. Sube ingresos o recorta gastos.',
+            'Debt costs 2 points each. Raise revenue or cut costs.'
+          )
+        : t(
+            'Deuda −2 a todo. Ya estás recuperando fondos.',
+            'Debt costs 2 points each. Cash is recovering.'
+          )
+    const suggestions = [
+      health < 2
+        ? t(
+            'Mejora la salud con más fondos para Uyapar.',
+            'Raise hospital funding to improve health.'
+          )
+        : null,
+      bus < 2
+        ? t(
+            'Prueba $4M en transporte y mira la movilidad.',
+            'Try $4M for transit and watch mobility.'
+          )
+        : null,
+      crime
+        ? t('Combate el crimen para recuperar seguridad.', 'Fight crime to recover safety.')
+        : bet
+          ? t('Prohíbe las apuestas para recuperar seguridad.', 'Ban betting to recover safety.')
+          : null,
+      tax > 0 ? t('Bajar impuestos ayuda al apoyo.', 'Cutting taxes helps approval.') : null,
+    ]
+    const urgent = [0, 1, 2, 3]
+      .filter((i) => suggestions[i] && f.next[i] < 65)
+      .sort((a, b) => f.next[a] - f.next[b])[0]
+    if (urgent !== undefined) return suggestions[urgent]
+    if (f.net < 0)
+      return (
+        t('Con este déficit tu caja alcanza para ', 'Cash at this deficit lasts ') +
+        Math.floor(s.cash / -f.net) +
+        t(' meses.', ' months.')
+      )
+    return s.streak
+      ? t('Mantén el equilibrio.', 'Keep the balance.')
+      : t('Punto más débil · ', 'Lowest score · ') +
+          labels()[f.next.indexOf(Math.min(...f.next))] +
+          ' → ' +
+          Math.min(...f.next)
+  }
+
+  function build() {
+    currentLang = lang
+    const items = [
+      [
+        t('Impuestos', 'Taxes'),
+        ['6%', '10%', '15%'],
+        t('Recaudación ↑ · Apoyo ↓', 'Revenue ↑ · Approval ↓'),
+      ],
+      [
+        t('Hospital Uyapar', 'Uyapar hospital'),
+        ['$0M', '$3M', '$6M'],
+        t('Más presupuesto mejora la salud', 'More funding improves health'),
+      ],
+      [
+        t('Transporte público', 'Public transit'),
+        ['$0M', '$2M', '$4M'],
+        t('Más buses en el mapa · Apoyo ↑', 'More buses on map · Approval ↑'),
+      ],
+      [
+        t('Casinos y apuestas', 'Casinos and betting'),
+        [t('Prohibir', 'Ban'), t('Permitir', 'License')],
+        t('+$3M · Salud y seguridad ↓', '+$3M · Health and safety ↓'),
+      ],
+      [
+        t('Crimen organizado', 'Organized crime'),
+        [t('Combatir', 'Fight'), t('Tolerar', 'Tolerate')],
+        t('+$6M · Seguridad y apoyo ↓', '+$6M · Safety and approval ↓'),
+      ],
+    ]
+    host.innerHTML =
+      '<header><b>WAYANA　/　' +
+      t('Alcaldía', 'City hall') +
+      '</b>' +
+      action('buildMode', t('Otro modo · Construir', 'Build mode ↗')) +
+      action('govMap', t('Mapa ↗', 'Map ↗')) +
+      '</header>' +
+      '<aside><div class="cTicker"><strong id="cMonth"></strong>' +
+      action('monthGov', t('+1 mes', '+1 mo')) +
+      action('pauseGov', 'Ⅱ') +
+      action('fastGov', '1×') +
+      action('langGov', lang === 'es' ? 'EN' : 'ES') +
+      '</div><progress max="15" id="cClock"></progress><div id="cMoney"></div><div id="cBalance"></div>' +
+      items
+        .map(
+          ([name, options, hint], i) =>
+            '<section><div><b>' +
+            name +
+            '</b><small>' +
+            hint +
+            '</small></div><div>' +
+            options.map((v, j) => action('policy' + i + j, v)).join('') +
+            '</div></section>'
+        )
+        .join('') +
+      '<footer>' +
+      action('coach', t('¿Por qué? · IA', 'Why? · AI')) +
+      action('resetGov', t('Reiniciar', 'Restart')) +
+      '</footer><div id="cCoach" hidden></div></aside>' +
+      '<article><strong id="cGoal"></strong><div id="cStats"></div><p id="cHeadline"></p><small id="cTip"></small><div id="cProject"></div></article>'
+    draw()
+  }
+  function draw() {
+    globalThis.transitLevel = s.choices[2]
+    const f = policyForecast(s)
+    $('cMonth').textContent = t('Mes ', 'Month ') + s.month + ' · ' + t('Alta Vista', 'Alta Vista')
+    $('cMoney').innerHTML =
+      '<b>' +
+      t('Caja ', 'Cash ') +
+      money(s.cash) +
+      '</b><strong class="' +
+      (f.net < 0 ? 'down' : 'up') +
+      '">' +
+      (f.net >= 0 ? '+' : '') +
+      money(f.net) +
+      '/' +
+      t('mes', 'mo') +
+      '</strong>'
+    $('cBalance').textContent =
+      t('Ingresos ', 'Income ') +
+      money(f.revenue) +
+      t('  −  Gastos ', '  −  Costs ') +
+      money(f.costs) +
+      '  →  ' +
+      t('Caja ', 'Cash ') +
+      money(s.cash + f.net)
+    $('cStats').innerHTML = labels()
+      .map(
+        (name, i) =>
+          '<div>' +
+          name +
+          '<b>' +
+          s.scores[i] +
+          ' <span class="' +
+          (f.delta[i] < 0 ? 'down' : 'up') +
+          '">' +
+          sign(f.delta[i]) +
+          '</span></b><progress max="100" value="' +
+          s.scores[i] +
+          '"></progress></div>'
+      )
+      .join('')
+    $('cGoal').textContent = s.won
+      ? t('✓ ¡Puerto Ordaz se arregló! · Juego libre', '✓ Puerto Ordaz is thriving! · Free play')
+      : t(
+          'Al cierre del mes 20 o posterior, los últimos 3 meses deben tener todo ≥65 y caja ≥0',
+          'At the end of month 20 or later, the last 3 months must have all scores ≥65 and cash ≥0'
+        ) +
+        ' · ' +
+        Math.min(3, s.streak) +
+        '/3'
+    $('cHeadline').textContent = [
+      s.choices[2] === 2
+        ? t('Alta Vista estrena más rutas de autobús.', 'Alta Vista gets more buses.')
+        : t('Alta Vista pide más rutas de autobús.', 'Alta Vista wants more buses.'),
+      t(
+        'Aumentan las consultas en Uyapar. Salud bajo presión.',
+        'Uyapar sees more patients. Health under pressure.'
+      ),
+      t('Lluvia en Unare. Los autobuses se retrasan.', 'Rain in Unare slows buses.'),
+      t(
+        'Reparaciones en Paseo Caroní. Gastos +$2M al mes.',
+        'Paseo Caroní repairs cost $2M more per month.'
+      ),
+      t('Feria en la Plaza del Hierro. Sube el apoyo.', 'Plaza del Hierro fair boosts approval.'),
+    ][f.event]
+    $('cTip').textContent = t('Proyección mensual (±) · ', 'Monthly forecast (±) · ') + tip(f)
+    const [name, metric, cost] = projects()[f.event]
+    const funded = s.project === Math.floor((s.month - 1) / 4)
+    $('cProject').innerHTML =
+      '<span>' +
+      name +
+      '<small>' +
+      (funded
+        ? t('✓ Financiado', '✓ Funded')
+        : labels()[metric] + ' +' + Math.min(10, 100 - s.scores[metric]) + t(' ahora', ' now')) +
+      '</small></span>' +
+      (funded ? '' : action('fundGov', t('Pagar ', 'Pay ') + money(cost)))
+    if (!funded)
+      $('cProject').querySelector('button').disabled = s.cash < cost || s.scores[metric] >= 100
+    for (const b of host.querySelectorAll('[data-city^="policy"]')) {
+      const id = b.dataset.city
+      b.setAttribute('aria-pressed', s.choices[+id[6]] === +id[7])
+    }
+    host.querySelector('[data-city=pauseGov]').textContent = pace ? 'Ⅱ' : '▶'
+    host.querySelector('[data-city=fastGov]').textContent = (pace || 1) + '×'
+    $('cClock').value = seconds
+  }
+  function explain() {
+    const box = $('cCoach'),
+      f = policyForecast(s)
+    const alt = { ...s, choices: [...s.choices] }
+    alt.choices[0] = s.choices[0] === 2 ? 1 : s.choices[0] + 1
+    const other = policyForecast(alt)
+    const summary =
+      t('Mes ', 'Month ') +
+      s.month +
+      t(' · Compara impuestos al ', ' · Compare tax at ') +
+      [6, 10, 15][alt.choices[0]] +
+      '%' +
+      t('. Saldo mensual ', '. Monthly balance ') +
+      money(f.net) +
+      ' → ' +
+      money(other.net) +
+      t('. Apoyo ', '. Approval ') +
+      f.next[3] +
+      ' → ' +
+      other.next[3] +
+      '. '
+    box.hidden = false
+    box.innerHTML =
+      summary +
+      action('hideCoach', '×') +
+      '<p></p>' +
+      (local
+        ? action('askAI', t('Explicar con Ollama', 'Explain with Ollama'))
+        : '<a target="_blank" rel="noopener" href="https://github.com/InojosaCS/Wayana/blob/main/docs/ollama.md">' +
+          t('Tutorial de IA local ↗', 'Local AI tutorial ↗') +
+          '</a>')
+    box.scrollIntoView({ block: 'nearest' })
+    box.querySelector('p').textContent = t(
+      'Cambia solo una variable y compara el resultado.',
+      'Change just one variable and compare the result.'
+    )
+  }
+  async function ask() {
+    const output = $('cCoach').querySelector('p'),
+      id = ++request
+    const f = policyForecast(s)
+    output.textContent = t('Consultando Ollama…', 'Asking Ollama…')
+    const snapshot = {
+      choices: s.choices,
+      scores: s.scores,
+      next: f.next,
+      net: f.net,
+      month: s.month,
+      lang,
+    }
+    try {
+      const res = await fetch('/api/advisor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(snapshot),
+        signal: AbortSignal.timeout(60000),
+      })
+      if (!res.ok) throw Error()
+      const answer = await res.json()
+      if (id === request)
+        output.textContent = 'Ollama · ' + t('Mes ', 'Month ') + snapshot.month + ' · ' + answer.text
+    } catch {
+      if (id === request)
+        output.textContent = t(
+          'Sin conexión. Abre Ollama y ejecuta ollama pull qwen2.5:1.5b.',
+          'Offline. Open Ollama and run ollama pull qwen2.5:1.5b.'
+        )
+    }
+  }
+  function act(id) {
+    if (id.startsWith('policy')) {
+      s.choices[+id[6]] = +id[7]
+      $('cCoach').hidden = true
+    } else if (id === 'fundGov') {
+      const [, metric, cost] = projects()[policyForecast(s).event]
+      const period = Math.floor((s.month - 1) / 4)
+      if (s.project !== period && s.cash >= cost && s.scores[metric] < 100) {
+        s.cash -= cost
+        s.project = period
+        s.scores[metric] = Math.min(100, s.scores[metric] + 10)
+        $('cCoach').hidden = true
+      }
+    } else if (id === 'langGov') {
+      changeLanguage()
+      build()
+    } else if (id === 'pauseGov') pace = pace ? 0 : 1
+    else if (id === 'monthGov') {
+      seconds = 0
+      return advanceMonth()
+    } else if (id === 'fastGov') pace = pace === 3 ? 1 : 3
+    else if (id === 'coach') explain()
+    else if (id === 'askAI' && local) {
+      explain()
+      ask()
+    } else if (id === 'hideCoach') $('cCoach').hidden = true
+    else if (id === 'resetGov') {
+      $('cCoach').hidden = false
+      $('cCoach').innerHTML =
+        t('¿Reiniciar solo el gobierno?', 'Reset only city hall?') +
+        action('confirmGov', t('Sí', 'Yes')) +
+        action('hideCoach', t('No', 'No'))
+      $('cCoach').scrollIntoView({ block: 'nearest' })
+    } else if (id === 'confirmGov') {
+      s = policyStart()
+      seconds = 0
+      pace = 1
+      build()
+    } else return false
+    draw()
+    saveCouncil()
+    return true
+  }
+  function advanceMonth() {
+    const before = s.won
+    policyMonth(s)
+    draw()
+    saveCouncil()
+    if (!before && s.won) onWin()
+  }
+  function tick(dt) {
+    if (currentLang !== lang) build()
+    if (!pace) return
+    motion += dt
+    if (motion >= 0.1) {
+      globalThis.cityFlowTime = (globalThis.cityFlowTime || 0) + motion
+      motion = 0
+      refreshMap()
+    }
+    seconds += dt * pace
+    if (seconds >= 15) {
+      seconds -= 15
+      advanceMonth()
+    }
+    $('cClock').value = seconds
+  }
+  build()
+  return { tick, act, won: () => s.won }
+}
+
+</script>
+    <script>
 // Open land beside mapped streets. Distances and service radii are in metres.
 const mayorAreas = [
   [
@@ -36304,6 +37000,8 @@ const mayor = (() => {
       tax: 1,
     }
   }
+  let council,
+    governing = true
   let state = fresh()
   try {
     const data = JSON.parse(localStorage.getItem(key))
@@ -36349,7 +37047,7 @@ const mayor = (() => {
   }
   function attach() {
     if (!scene3d?.aerial) return
-    const zoneList = [...state.zones, state.won ? -2 : -1]
+    const zoneList = [...state.zones, state.won || council?.won() ? -2 : -1]
     zoneList.forEach((type, i) => {
       const level = type >= 0 && stats.details[i].linked && stats.details[i].power ? 1 : 0
       const model = models[i]
@@ -36376,6 +37074,14 @@ const mayor = (() => {
   }
   function fit() {
     if (!root) return
+    if (governing) {
+      centerX = -182
+      centerZ = -177
+      azimuth = -0.13
+      inclination = 40
+      zoomLevel = Math.max(0.7, innerWidth / 950)
+      return refreshMap()
+    }
     const points = lots.filter((l) => l.district === state.area)
     const xs = points.map((l) => l.x),
       zs = points.map((l) => l.z)
@@ -36410,12 +37116,23 @@ const mayor = (() => {
     refreshMap()
   }
   function pins() {
+    if (governing) return
     $('mLots').innerHTML = lots
       .map(({ x, z, district }, i) => {
         if (district !== state.area) return ''
         const [a, b] = projectMap(x, z)
         const type = state.zones[i],
           info = stats.details[i]
+        const boost =
+          type < 0 &&
+          (selected === 4 || selected === 5) &&
+          lots.some(
+            (l, j) =>
+              state.zones[j] === 0 &&
+              stats.details[j].power &&
+              !(selected === 4 ? stats.details[j].linked : stats.details[j].green) &&
+              Math.hypot(x - l.x, z - l.z) <= (selected === 4 ? 220 : 160)
+          )
         const preview =
           choice >= 0 &&
           Math.hypot(x - lots[choice].x, z - lots[choice].z) <= (selected === 4 ? 220 : 160) &&
@@ -36432,6 +37149,7 @@ const mayor = (() => {
           (type < 0 ? 'free' : 'built') +
           (i === choice ? ' selected' : '') +
           (preview ? ' served' : '') +
+          (boost ? ' boost' : '') +
           '" style="left:' +
           a +
           'px;top:' +
@@ -36439,7 +37157,7 @@ const mayor = (() => {
           'px;--lot:' +
           (colors[type] || colors[selected]) +
           '">' +
-          (type < 0 ? '+' : !info.power ? '⚡' : svg(type)) +
+          (type < 0 ? (boost ? '★' : '+') : !info.power ? '⚡' : svg(type)) +
           '</button>'
         )
       })
@@ -36486,10 +37204,12 @@ const mayor = (() => {
         1,
         t('Abre un comercio para crear empleos. Toca un +.', 'Open a shop to create jobs. Tap a +.'),
       ]
-    if (stats.jobs * 2 <= stats.homes)
+    if (stats.jobs * 2 < stats.homes)
       return [
         stats.shops ? 2 : 1,
-        t('Faltan empleos. Abre comercios o industrias.', 'Create jobs with shops or industry.'),
+        t('Para llenar las viviendas faltan ', 'To fill homes add ') +
+          (Math.ceil(stats.homes / 2) - stats.jobs) +
+          t(' empleos.', ' jobs.'),
       ]
     if (!stats.served && state.zones.includes(1))
       return [4, t('Pon una parada cerca de las viviendas.', 'Place a bus stop near homes.')]
@@ -36532,7 +37252,11 @@ const mayor = (() => {
       ]
       return (
         '<b>' +
-        (selected === kind ? hint : descriptions[selected] + ' ' + t('Toca un +.', 'Tap a +.')) +
+        ([4, 5].includes(selected) ? t('★ beneficia viviendas · ', '★ helps homes · ') : '') +
+        (selected === kind ? hint : descriptions[selected]) +
+        '</b>' +
+        (selected !== kind ? action('type' + kind, '→ ' + names()[kind]) : '') +
+        '<b>' +
         '</b>'
       )
     }
@@ -36544,25 +37268,37 @@ const mayor = (() => {
       desc +=
         ' · ' +
         [
-          p.beds + t(' plazas', ' beds'),
+          p.beds +
+            t(' plazas', ' beds') +
+            (p.linked || p.green || p.smog ? ' = 100' : '') +
+            (p.linked ? ' +60 bus' : '') +
+            (p.green ? t(' +40 parque', ' +40 park') : '') +
+            (p.smog ? ' −30' : ''),
           p.work + t(' empleos', ' jobs'),
           p.work + t(' empleos', ' jobs'),
           t('+6 conexiones', '+6 connections'),
           result.served - stats.served + t(' viviendas conectadas', ' homes linked'),
-          t('Radio de 160 m', '160 m radius'),
+          result.details.filter(
+            (d, j) => d.green && !stats.details[j].green && state.zones[j] === 0 && d.power
+          ).length + t(' viviendas · 160 m', ' homes · 160 m'),
         ][selected]
       if (blocked) desc = t('Sin luz. Primero instala energía.', 'No power. Install solar first.')
     }
+    const kindId = prior < 0 ? selected : prior
+    const [metric, before, after] =
+      kindId === 3
+        ? [t('Luz', 'Power'), stats.grid[state.area], result.grid[state.area]]
+        : [1, 2].includes(kindId)
+          ? [t('Empleos', 'Jobs'), stats.jobs, result.jobs]
+          : [t('Plazas', 'Beds'), stats.homes, result.homes]
+    if (!blocked && prior < 0 && selected === 0 && result.limit - stats.limit < p.beds)
+      desc += t(' · Empleos limitan a +', ' · Jobs limit to +') + (result.limit - stats.limit)
     const money = state.cash - price
     return (
       '<span><b>' +
       desc +
       '</b><small>' +
-      t('Capacidad', 'Capacity') +
-      ' ' +
-      stats.limit +
-      ' → ' +
-      result.limit +
+      (blocked ? t('Red llena', 'Grid full') : metric + ' ' + before + ' → ' + after) +
       ' · ' +
       t('Caja', 'Cash') +
       ' $' +
@@ -36613,6 +37349,7 @@ const mayor = (() => {
       action('extra', t('Más', 'More'))
     $('mOther').firstChild.disabled = !history.length
     $('mOther').children[2].disabled = state.trip
+    $('mTabs').insertAdjacentHTML('afterbegin', action('govern', t('Gobierno', 'Govern')))
     $('mGoal').textContent = state.won
       ? t('Ciudad libre', 'Free play')
       : t('Meta · 1.000 vecinos', 'Goal · 1,000 residents')
@@ -36634,8 +37371,11 @@ const mayor = (() => {
       '  ·  ' +
       t('Empleos ', 'Jobs ') +
       stats.jobs +
+      '×2 · ' +
+      Math.ceil(Math.min(Math.max(0, stats.limit - state.pop), 15 * [4.8, 3.4, 2.3][state.tax])) +
+      t('/mes', '/mo') +
       '  ·  ' +
-      t('Luz ', 'Power ') +
+      t('Luz local ', 'Local power ') +
       stats.demand[state.area] +
       '/' +
       stats.grid[state.area]
@@ -36648,7 +37388,6 @@ const mayor = (() => {
   }
   function update() {
     stats = zoning(state.zones)
-    selected = advice()[0]
     choice = -1
     attach()
     storeCity()
@@ -36666,6 +37405,13 @@ const mayor = (() => {
       '</footer></article>'
   }
   function act(id) {
+    if (id === 'buildMode' || id === 'govern') {
+      governing = id === 'govern'
+      root.classList.toggle('gov', governing)
+      freeCamera = false
+      return ui()
+    }
+    if (governing && council.act(id)) return
     if (id === 'budget')
       return panel(
         t('Impuestos', 'Taxes'),
@@ -36701,6 +37447,7 @@ const mayor = (() => {
       return
     }
     if (id === 'center') return fit()
+    if (id === 'govMap') return leave()
     if (id === 'leave') return leave()
     if (id === 'close') {
       $('mModal').hidden = true
@@ -36794,6 +37541,7 @@ const mayor = (() => {
     if (id === 'build' && choice >= 0) {
       const { prior, price, result, blocked } = preview(choice)
       if (state.cash < price || blocked) return
+      const jobsDelta = result.jobs - stats.jobs
       const delta = result.limit - stats.limit
       state.zones[choice] = prior < 0 ? selected : -1
       state.cash -= price
@@ -36803,18 +37551,20 @@ const mayor = (() => {
       tell(
         names()[kind] +
           ' · ' +
-          (delta
-            ? (delta > 0 ? '+' : '') + delta + t(' de capacidad', ' capacity')
-            : prior >= 0
-              ? t('Reembolso +$', 'Refund +$') + -price
-              : [
-                  t('Viviendas listas', 'Homes ready'),
-                  t('Locales abiertos', 'Stores open'),
-                  t('Taller abierto', 'Workshop open'),
-                  t('Red ampliada', 'Power expanded'),
-                  t('Ruta abierta', 'Route opened'),
-                  t('Parque abierto', 'Park opened'),
-                ][kind])
+          (jobsDelta
+            ? (jobsDelta > 0 ? '+' : '') + jobsDelta + t(' empleos', ' jobs')
+            : delta
+              ? (delta > 0 ? '+' : '') + delta + t(' de capacidad', ' capacity')
+              : prior >= 0
+                ? t('Reembolso +$', 'Refund +$') + -price
+                : [
+                    t('Viviendas listas', 'Homes ready'),
+                    t('Locales abiertos', 'Stores open'),
+                    t('Taller abierto', 'Workshop open'),
+                    t('Red ampliada', 'Power expanded'),
+                    t('Ruta abierta', 'Route opened'),
+                    t('Parque abierto', 'Park opened'),
+                  ][kind])
       )
       return
     }
@@ -36855,9 +37605,15 @@ const mayor = (() => {
     root.innerHTML =
       '<canvas id="mLines"></canvas><div id="mLots"></div><div id="mTop"><div id="mStatus"><div><small id="mGoal"></small><b id="mCount"></b><progress id="mBar" max="1000"></progress></div><div><small id="mMonth"></small><b id="mCash"></b> <span id="mIncome"></span></div><button id="fairExit" data-city="leave"></button></div><div id="mTabs"></div></div><div id="mZoom"><button data-city="zoomIn">+</button><button data-city="center">◎</button><button data-city="zoomOut">−</button></div><div id="mNews" hidden></div><section id="mBottom"><div id="mHint"></div><div id="mTools"></div><div id="mInfo"></div><div id="mOther"></div></section><div id="mModal" hidden></div>'
     freeCamera = false
+    root.insertAdjacentHTML('beforeend', '<div id="council"></div>')
+    root.classList.toggle('gov', governing)
+    council = cityCouncil($('council'), t, action, () => {
+      attach()
+      refreshMap()
+    })
     let dragStart
     root.onwheel = (e) => {
-      if (!$('mModal').hidden) return
+      if (!$('mModal').hidden || e.target.closest('#council')) return
       e.preventDefault()
       zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY)
     }
@@ -36908,6 +37664,8 @@ const mayor = (() => {
     refreshMap()
   }
   function frame(dt, ms) {
+    if (!$('mModal').hidden || document.hidden) return
+    if (governing) return council.tick(dt)
     if (lastLang !== lang) ui()
     if (ms > toastUntil) $('mNews').hidden = true
     if (!pace || !$('mModal').hidden || document.hidden) return
